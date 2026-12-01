@@ -2,9 +2,11 @@ import "server-only";
 import { model, models, Schema } from "mongoose";
 import type { HydratedDocument, Model } from "mongoose";
 import {
+  DEFAULT_DAY_START,
   DEFAULT_STREAK_MILESTONES,
   DEFAULT_TIMEZONE,
 } from "@/lib/domain/defaults";
+import { isValidDayStart } from "@/lib/domain/day-cycle";
 import { DEFAULT_TELEGRAM_PREFS } from "@/lib/domain/notifications";
 import type {
   PublicUser,
@@ -14,7 +16,7 @@ import type {
   UserSettings,
   Wallet,
 } from "@/types/user";
-import { isInteger } from "@/lib/db/schema-helpers";
+import { dateKey, isInteger } from "@/lib/db/schema-helpers";
 
 
 function isValidTimeZone(value: string): boolean {
@@ -49,6 +51,18 @@ const settingsSchema = new Schema<UserSettings>(
       type: String,
       default: DEFAULT_TIMEZONE,
       validate: { validator: isValidTimeZone, message: "Invalid time zone" },
+    },
+    // Custom day boundary. Old documents lack these fields; readers go through
+    // dayCycleOf(), which treats missing or invalid values as midnight.
+    dayStart: {
+      type: String,
+      default: DEFAULT_DAY_START,
+      validate: { validator: isValidDayStart, message: "Day start must be HH:MM before noon" },
+    },
+    dayStartFloor: {
+      type: String,
+      default: null,
+      validate: { validator: (v: string | null) => v === null || dateKey.validator(v), message: dateKey.message },
     },
     streakMilestones: {
       type: [streakMilestoneSchema],
@@ -177,6 +191,8 @@ export function toPublicUser(user: HydratedDocument<UserRecord>): PublicUser {
       theme: user.settings.theme,
       reduceMotion: user.settings.reduceMotion,
       timezone: user.settings.timezone,
+      dayStart: user.settings.dayStart,
+      dayStartFloor: user.settings.dayStartFloor,
       streakMilestones: user.settings.streakMilestones.map(
         ({ days, gems }) => ({ days, gems }),
       ),

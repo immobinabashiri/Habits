@@ -16,7 +16,8 @@ import {
   weekDays,
   weekStartOf,
 } from "@/lib/domain/calendar";
-import { addDays, todayKey } from "@/lib/domain/dates";
+import { addDays } from "@/lib/domain/dates";
+import { dayCycleOf, trackingToday } from "@/lib/domain/day-cycle";
 import { CALENDAR_LIMITS, LIMITS } from "@/lib/domain/defaults";
 import { applyOrder } from "@/lib/domain/habit-order";
 import { dayStatus } from "@/lib/domain/streaks";
@@ -123,9 +124,10 @@ async function findOwnedItem(userId: Types.ObjectId, itemId: Types.ObjectId): Pr
 }
 
 async function getUserContext(userId: Types.ObjectId) {
-  const user = await User.findById(userId).select("settings.timezone habitOrder");
+  const user = await User.findById(userId).select("settings habitOrder");
   if (!user) throw new AppError("UNAUTHENTICATED");
-  return { timezone: user.settings.timezone, habitOrder: user.habitOrder.map(String) };
+  const cycle = dayCycleOf(user.settings);
+  return { timezone: cycle.timezone, today: trackingToday(cycle), habitOrder: user.habitOrder.map(String) };
 }
 
 async function assertRoomFor(userId: Types.ObjectId, count: number) {
@@ -154,8 +156,9 @@ export async function getCalendarData(
   requestedAnchor: DateKey | undefined,
 ): Promise<CalendarData> {
   await connectDB();
-  const { timezone, habitOrder } = await getUserContext(userId);
-  const today = todayKey(timezone);
+  // "Today" is the user's tracking day, so habit statuses, the highlighted day and
+  // overdue tasks match the Dashboard. Item times stay wall-clock times.
+  const { timezone, today, habitOrder } = await getUserContext(userId);
   const anchor = sensibleAnchor(requestedAnchor, today);
   const { from, to } = rangeFor(view, anchor);
   // The overview (reminders, what's next) always covers today and the next week,

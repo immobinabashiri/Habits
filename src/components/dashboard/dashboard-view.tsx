@@ -20,7 +20,8 @@ import {
   undoCompletionRequest,
 } from "@/lib/api/dashboard-client";
 import { toApiError } from "@/lib/api/habits-client";
-import { formatDateKey, todayKey } from "@/lib/domain/dates";
+import { formatDateKey } from "@/lib/domain/dates";
+import { trackingDayOf } from "@/lib/domain/day-cycle";
 import { applyOrder, mergeSubsetOrder } from "@/lib/domain/habit-order";
 import type { CompletionResult, DashboardData, DashboardMutation } from "@/types/dashboard";
 
@@ -102,11 +103,13 @@ export function DashboardView({ initial }: { initial: DashboardData }) {
     }
   }
 
-  // A tab left open past midnight: "today" has changed on the server, so reload the
-  // day. (The page key changes with the day, which starts the view fresh.)
+  // A tab left open past the user's day start: "today" has changed on the server, so
+  // reload the day. (The page key changes with the day, which starts the view fresh.)
+  // Only a LATER day triggers it: right after the start time was moved later, the
+  // server keeps today in place for a while, and that must not reload every minute.
   useEffect(() => {
     function checkDay() {
-      if (todayKey(data.timezone) !== data.today) router.refresh();
+      if (trackingDayOf(new Date(), data.timezone, data.dayStart) > data.today) router.refresh();
     }
     const timer = window.setInterval(checkDay, DAY_CHECK_MS);
     window.addEventListener("focus", checkDay);
@@ -114,7 +117,7 @@ export function DashboardView({ initial }: { initial: DashboardData }) {
       window.clearInterval(timer);
       window.removeEventListener("focus", checkDay);
     };
-  }, [data.timezone, data.today, router]);
+  }, [data.timezone, data.dayStart, data.today, router]);
 
   const levelUp = data.level.level > Math.max(data.seenLevel, dismissedLevel);
   function dismissLevelUp() {

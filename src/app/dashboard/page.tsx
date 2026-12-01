@@ -16,7 +16,7 @@ export default async function DashboardPage() {
   // Server-side fetch: the first HTML already contains today's habits and streaks.
   const data = await getDashboard(new Types.ObjectId(id));
 
-  // The key makes the view start fresh when the day or the time zone changes
+  // The key makes the view start fresh when the day, the time zone or the day start changes
   // (midnight passing, or the browser time zone being adopted).
-  return <DashboardView key={`${data.today}:${data.timezone}`} initial={data} />;
+  return <DashboardView key={`${data.today}:${data.timezone}:${data.dayStart}`} initial={data} />;
 }

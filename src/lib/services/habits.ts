@@ -3,7 +3,8 @@ import type { HydratedDocument, Types } from "mongoose";
 import { FreezeDecision, TimeLog } from "@/lib/db/models/completion";
 import { Habit } from "@/lib/db/models/habit";
 import { User } from "@/lib/db/models/user";
-import { addDays, todayKey } from "@/lib/domain/dates";
+import { addDays } from "@/lib/domain/dates";
+import { dayCycleOf, trackingToday } from "@/lib/domain/day-cycle";
 import { LIMITS } from "@/lib/domain/defaults";
 import { AppError } from "@/lib/errors";
 import { connectDB } from "@/utils/connectDB";
@@ -48,10 +49,11 @@ async function findOwnedHabit(userId: Types.ObjectId, habitId: Types.ObjectId) {
   return habit;
 }
 
-async function getUserTimeZone(userId: Types.ObjectId): Promise<string> {
-  const user = await User.findById(userId).select("settings.timezone");
+// The user's tracking day (their time zone and day start time).
+async function getUserToday(userId: Types.ObjectId): Promise<string> {
+  const user = await User.findById(userId).select("settings");
   if (!user) throw new AppError("UNAUTHENTICATED");
-  return user.settings.timezone;
+  return trackingToday(dayCycleOf(user.settings));
 }
 
 export async function listHabits(
@@ -89,7 +91,7 @@ export async function createHabit(
   }
 
   const kind = input.kind ?? "core";
-  const startDate = input.startDate ?? todayKey(await getUserTimeZone(userId));
+  const startDate = input.startDate ?? (await getUserToday(userId));
 
   const habit = await Habit.create({
     userId,
@@ -177,7 +179,7 @@ export async function addExemptDate(
       date: "This date is before the habit started.",
     });
   }
-  const latest = addDays(todayKey(await getUserTimeZone(userId)), 366);
+  const latest = addDays(await getUserToday(userId), 366);
   if (date > latest) {
     throw new AppError("VALIDATION_FAILED", {
       date: "This date is too far in the future.",

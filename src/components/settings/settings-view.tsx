@@ -1,4 +1,5 @@
 import { AppearanceSection } from "@/components/settings/appearance-section";
+import { DayStartSection } from "@/components/settings/day-start-section";
 import { MilestonesSection } from "@/components/settings/milestones-section";
 import { PasswordSection } from "@/components/settings/password-section";
 import { ProfileSection } from "@/components/settings/profile-section";
@@ -23,6 +24,7 @@ export function SettingsView({ settings, timezones, canChangePassword, telegram 
       <div className="mt-8 space-y-6">
         <ProfileSection name={settings.name} email={settings.email} />
         <TimezoneSection timezone={settings.timezone} options={timezones} />
+        <DayStartSection dayStart={settings.dayStart} />
         <TelegramSection initial={telegram} />
         <MilestonesSection milestones={settings.milestones} />
         <AppearanceSection />

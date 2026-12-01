@@ -2,6 +2,24 @@
 
 **Inferred purpose:** this file was empty, with no stated purpose. Its name suggests conversation notes, so it is used as a short log between sessions. Reassign it if something else was intended. Newest entry first.
 
+## 2026-12-02: Day Start Time (custom day boundary)
+
+- **Asked:** let each user choose when their tracking day starts (for example 04:00), so habits done after midnight count for the previous day, consistently across the whole app, without losing history or streaks.
+- **Finding first:** "today" was decided in 7 server places and 1 browser place, all by `todayKey(timezone)` (midnight). Completions store the day as a `YYYY-MM-DD` string, and streaks, stats and the calendar all work on those strings. So changing how "today" is decided was enough; streak maths needed no change.
+- **Built:**
+  - `lib/domain/day-cycle.ts`: the only place that decides the tracking day, from the wall clock in the user's zone. It also handles validation, fallbacks, the floor and labels.
+  - `settings.dayStart` and `settings.dayStartFloor` on the User. No migration: missing values read as 00:00.
+  - `PUT /api/user/day-start` and the "Day Start Time" section in Settings.
+  - Every "today" now goes through day-cycle: completions and undo, dashboard, streaks, stats (gem ledger too), calendar, habit start date and exempt limit. Telegram follows through `getDashboard`.
+  - The Dashboard's rollover check now uses the tracking day. With the old midnight check, a 04:00 user's page would have reloaded every minute between midnight and 04:00.
+- **Decisions:** a range of 00:00 to 11:59; a tracking day is named after its start date; a start-time change never moves today backwards (stops free backfilling of yesterday); calendar and reminder **times** stay wall-clock times.
+- **Tests:**
+  - `tests/day-cycle.test.ts` (in the repository): 10/10, covering scenarios A, B, C, E, F, the floor, fallbacks and validation.
+  - A scratch end-to-end suite (not in the repository): 14/14. It ran the real completion, dashboard, streak, stats, calendar, settings and Telegram services on an in-memory stand-in database with a controllable clock. It covered scenarios A to F, a legacy account, undo across midnight, streak survival for a late-night user (3, against 1 for a midnight user), changing the start time both ways, and ledger matching wallet.
+  - Regression: `domain.test.ts` 23/23, the Telegram suite 55/55, `tsc` clean, ESLint clean on source, `next build` succeeded.
+  - **Not done:** clicking through it in a browser against a real database (none was available; the remote one was deliberately not used).
+- **Known limitations:** D30.
+
 ## 2026-12-02: Telegram flow check
 
 - **Asked:** make sure the Telegram flow works and has no issues, then commit and push.

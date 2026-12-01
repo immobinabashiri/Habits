@@ -14,6 +14,7 @@ The test scripts in the repository have not been run in either audit. Main UI fl
 - [x] Weekday schedules, core and bonus kinds, timed habits
 - [x] Exempt days
 - [x] Daily completion and same-day undo
+- [x] Day Start Time (custom day boundary): per-user setting, used for completions, progress, streaks, stats, calendar and Telegram contents
 - [x] Custom habit order on the Dashboard (drag, touch and keyboard), also used by Calendar and Telegram
 - [x] XP and levels, with level-up banner
 - [x] Gem wallet and ledger
@@ -39,6 +40,7 @@ The test scripts in the repository have not been run in either audit. Main UI fl
 - [x] Exactly-once notification delivery (log claimed before sending); idempotent webhook handling
 - [x] Accessibility conventions (see `ui.md`)
 - [x] Test scripts for domain and service logic (no runner, D3 and D17)
+- [x] `tests/day-cycle.test.ts` for the Day Start Time rules, runnable with `jiti` (`stack.md`)
 - [ ] Calendar and Telegram test scripts: reported as written on 2026-11-06, **missing from the repository** (D25)
 - [ ] `.env.example` and the `.gitignore` env rule: reported as added on 2026-11-06, **missing** (D2, D25)
 
@@ -59,3 +61,5 @@ The test scripts in the repository have not been run in either audit. Main UI fl
 - 2026-11-06: Habit reordering, Calendar, Dayfacet branding, Telegram notifications.
 - 2026-11-30: Full re-audit and synchronisation of every context file against the repository. Corrected D2, added D24 to D29. See `chat.md`.
 - 2026-12-02: Audit brief run again. No project changes since 2026-11-30; findings re-confirmed.
+- 2026-12-02: Telegram flow check; message length fix.
+- 2026-12-02: Day Start Time (custom day boundary) implemented. See `features.md` and `chat.md`.

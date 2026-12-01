@@ -6,7 +6,8 @@ import { Habit } from "@/lib/db/models/habit";
 import { Transaction } from "@/lib/db/models/transaction";
 import { User } from "@/lib/db/models/user";
 import { ACHIEVEMENTS } from "@/lib/domain/achievements";
-import { addDays, todayKey, weekdayOf } from "@/lib/domain/dates";
+import { addDays, weekdayOf } from "@/lib/domain/dates";
+import { dayCycleOf, trackingToday } from "@/lib/domain/day-cycle";
 import { applyOrder } from "@/lib/domain/habit-order";
 import {
   FREEZE_WINDOW_DAYS,
@@ -58,8 +59,10 @@ export async function getDashboard(userId: Types.ObjectId): Promise<DashboardDat
   const user = await User.findById(userId);
   if (!user) throw new AppError("UNAUTHENTICATED");
 
-  const timezone = user.settings.timezone;
-  const today = todayKey(timezone);
+  const cycle = dayCycleOf(user.settings);
+  const timezone = cycle.timezone;
+  // The user's tracking day, not the calendar date (see lib/domain/day-cycle.ts).
+  const today = trackingToday(cycle);
   const since = addDays(today, -STREAK_LOOKBACK_DAYS);
 
   const [habits, completions, decisions, totalCompletions, unlocks, transactions] =
@@ -165,6 +168,7 @@ export async function getDashboard(userId: Types.ObjectId): Promise<DashboardDat
   return {
     today,
     timezone,
+    dayStart: cycle.dayStart,
     userName: user.name,
     wallet: {
       gems: user.wallet.gems,

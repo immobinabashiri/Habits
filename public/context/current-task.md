@@ -1,6 +1,6 @@
 # Current task
 
-**Status (2026-11-30): no feature work in progress.** A documentation-only re-audit has just finished: every context file was checked against the repository and corrected (`chat.md`). No application code, configuration or dependency was changed. The next task has not been defined.
+**Status (2026-12-02): no work in progress.** The Day Start Time feature (custom day boundary) is finished and tested (`features.md`, `chat.md`). It has not yet been tried by hand in a browser against a real database. The next task has not been defined.
 
 Update this file when work starts: goal, scope, files involved, decisions, and what remains.
 

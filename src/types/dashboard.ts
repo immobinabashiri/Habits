@@ -64,8 +64,9 @@ export interface DashboardStats {
 }
 
 export interface DashboardData {
-  today: DateKey;
+  today: DateKey; // the user's tracking day (see lib/domain/day-cycle.ts)
   timezone: string;
+  dayStart: string; // "HH:MM", when the tracking day starts
   userName: string;
   wallet: Wallet;
   level: LevelInfo;

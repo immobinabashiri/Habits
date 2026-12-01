@@ -59,6 +59,9 @@ Never copy values into documentation. `.env` holds real values at the project ro
 |---|---|---|
 | `tests/domain.test.ts` | 23 checks: `computeStreak`, `computeReward`, levels | No |
 | `tests/service.test.ts` | 15 scenarios: completions, undo, races, freezes, milestones, dashboard | Yes, and wipes it |
+| `tests/day-cycle.test.ts` | 10 checks: Day Start Time rules, 00:00/04:00/06:00, two users, daylight saving, the floor, fallbacks, validation (2026-12-02) | No |
+
+Run pure tests from the project root: `JITI_ALIAS="{\"@\":\"$PWD/src\"}" npx jiti tests/day-cycle.test.ts` (also works for `domain.test.ts`; verified 2026-12-02). `jiti` is only a transitive dependency, so this command could break if Tailwind drops it.
 
 **Missing (D25):** `chat.md` reports `tests/calendar.test.ts` (25 checks) and `tests/notifications.test.ts` (15 checks) as written and passing on 2026-11-06, run with `jiti` and the `@/` alias. **Neither file exists in this repository**, nor in its git history. The end-to-end, mock-Telegram and browser suites described there were never part of the repository either. So the calendar and Telegram code currently has no tests in the project.
 

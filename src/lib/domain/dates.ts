@@ -13,8 +13,34 @@ export function dateKeyOf(instant: Date, timeZone: string): DateKey {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(instant);
 }
 
+// The CALENDAR day, which changes at midnight. For "which day does this habit
+// activity belong to", use trackingToday() in lib/domain/day-cycle.ts instead: it
+// honours the user's own day start time.
 export function todayKey(timeZone: string): DateKey {
   return dateKeyOf(new Date(), timeZone);
+}
+
+// The wall-clock day and minute of an instant in an IANA zone (the machine's own
+// zone is irrelevant). Daylight saving is handled by Intl: the result is what a clock
+// on the user's wall shows.
+export function localClock(instant: Date, timeZone: string): { date: DateKey; minutes: number } {
+  const values = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(instant)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    minutes: (Number(values.hour) % 24) * 60 + Number(values.minute),
+  };
 }
 
 export function addDays(key: DateKey, days: number): DateKey {

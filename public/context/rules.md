@@ -113,6 +113,14 @@ Tailwind utilities plus the shared classes in `src/styles/components.css` (`pane
 
 Use `lib/domain/dates.ts`. DateKeys are strings, comparable lexically. Weekdays are `0 = Sunday`; **display order** comes from `WEEK_ORDER`, Monday first. Get "today" from the server in the user's zone.
 
+**"Today" for anything habit-related comes only from `lib/domain/day-cycle.ts`** (since 2026-12-02):
+
+- Server: `trackingToday(dayCycleOf(user.settings))`. Select the whole `settings` object, so `dayStart` and `dayStartFloor` are included. `dayCycleOf` turns missing or invalid values into midnight.
+- History, mapping an instant to a day (ledger entries): `trackingDayOf(instant, timezone, dayStart)`.
+- Browser: only to detect that a new day began, compare `trackingDayOf(new Date(), …) > data.today`. Never `!==`: right after a later start time is saved, the server holds "today" in place for a while (the floor).
+- **Never** use `todayKey()`, `dateKeyOf()` or midnight for habit days. `todayKey` is the calendar date only.
+- Calendar item times and Telegram reminder times are **wall-clock** times: use `nowIn()` / `localClock()` for those, not the tracking day.
+
 ## How to add a feature
 
 1. Rules and constants: `lib/domain/`, `defaults.ts`. Add tests for pure logic.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidDayStart } from "@/lib/domain/day-cycle";
 import { MAX_MILESTONE_DAYS, MAX_MILESTONE_GEMS, MAX_MILESTONES } from "@/lib/domain/defaults";
 
 export const MIN_DISPLAY_NAME = 2;
@@ -51,6 +52,12 @@ export const passwordSchema = z
     message: "Choose a password that is different from the current one.",
   });
 
+// "HH:MM" between midnight and 11:59 AM.
+export const dayStartSchema = z.object({
+  dayStart: z.string().refine(isValidDayStart, "Pick a time between midnight and 11:59 AM."),
+});
+
 export type ProfileInput = z.infer<typeof profileSchema>;
+export type DayStartInput = z.infer<typeof dayStartSchema>;
 export type MilestonesInput = z.infer<typeof milestonesSchema>;
 export type PasswordInput = z.infer<typeof passwordSchema>;

@@ -1,16 +1,18 @@
 import "server-only";
 import type { Types } from "mongoose";
 import { User } from "@/lib/db/models/user";
+import { dayCycleOf, floorAfterChange } from "@/lib/domain/day-cycle";
 import { AppError } from "@/lib/errors";
 import { hashPassword, verifyPassword } from "@/utils/auth";
 import { connectDB } from "@/utils/connectDB";
-import type { MilestonesInput, PasswordInput, ProfileInput } from "@/lib/validation/settings";
+import type { DayStartInput, MilestonesInput, PasswordInput, ProfileInput } from "@/lib/validation/settings";
 import type { StreakMilestone } from "@/types/user";
 
 export interface SettingsData {
   name: string;
   email: string;
   timezone: string;
+  dayStart: string; // "HH:MM"; "00:00" for accounts that never set it
   milestones: StreakMilestone[]; // sorted by days
 }
 
@@ -24,6 +26,7 @@ export async function getSettings(userId: Types.ObjectId): Promise<SettingsData>
     name: user.name,
     email: user.email,
     timezone: user.settings.timezone,
+    dayStart: dayCycleOf(user.settings).dayStart,
     milestones: user.settings.streakMilestones.map(({ days, gems }) => ({ days, gems })).sort(byDays),
   };
 }
@@ -37,6 +40,25 @@ export async function updateProfile(userId: Types.ObjectId, input: ProfileInput)
   );
   if (result.matchedCount === 0) throw new AppError("UNAUTHENTICATED");
   return input.name;
+}
+
+// Changes when the user's tracking day starts. Stored completions keep their dates,
+// so history and streaks are untouched; only "today" is decided differently from now
+// on. If the new start would move today back to a day that has already ended (04:00
+// chosen at 01:00), today stays put until the new boundary catches up, so the setting
+// can never reopen yesterday. Moving it forward ends today early, which the UI says.
+export async function setDayStart(userId: Types.ObjectId, input: DayStartInput): Promise<string> {
+  await connectDB();
+  const user = await User.findById(userId).select("settings");
+  if (!user) throw new AppError("UNAUTHENTICATED");
+  const current = dayCycleOf(user.settings);
+  const floor = floorAfterChange(current, input.dayStart);
+  await User.updateOne(
+    { _id: userId },
+    { $set: { "settings.dayStart": input.dayStart, "settings.dayStartFloor": floor } },
+    { runValidators: true },
+  );
+  return input.dayStart;
 }
 
 // Replaces the whole list. Streak bonuses already paid are never taken back, and a

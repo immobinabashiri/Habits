@@ -3,7 +3,8 @@ import type { HydratedDocument, Types } from "mongoose";
 import { Completion } from "@/lib/db/models/completion";
 import { Habit } from "@/lib/db/models/habit";
 import { User } from "@/lib/db/models/user";
-import { todayKey, weekdayOf } from "@/lib/domain/dates";
+import { weekdayOf } from "@/lib/domain/dates";
+import { dayCycleOf, trackingToday } from "@/lib/domain/day-cycle";
 import { computeReward } from "@/lib/domain/progress";
 import type { Reward } from "@/lib/domain/progress";
 import { AppError } from "@/lib/errors";
@@ -93,9 +94,10 @@ export async function completeHabit(
   input: CompleteInput,
 ): Promise<DashboardMutation> {
   const user = await loadUser(userId);
-  // "Today" always comes from the server clock and the user's time zone, never
-  // from the request, so completions cannot be backdated or pre-filled.
-  const today = todayKey(user.settings.timezone);
+  // "Today" always comes from the server clock, the user's time zone and their day
+  // start time, never from the request, so completions cannot be backdated or
+  // pre-filled. With a 04:00 start, a completion at 01:00 belongs to the previous day.
+  const today = trackingToday(dayCycleOf(user.settings));
 
   const habit = await Habit.findOne({ _id: habitId, userId });
   if (!habit) throw new AppError("NOT_FOUND");
@@ -144,7 +146,7 @@ export async function undoCompletion(
   habitId: Types.ObjectId,
 ): Promise<DashboardMutation> {
   const user = await loadUser(userId);
-  const today = todayKey(user.settings.timezone);
+  const today = trackingToday(dayCycleOf(user.settings));
 
   const completion = await Completion.findOne({ userId, habitId, date: today, reversedAt: null });
   if (!completion) throw new AppError("NOT_FOUND");

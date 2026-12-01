@@ -1,4 +1,4 @@
-import { addDays, weekdayOf } from "@/lib/domain/dates";
+import { addDays, localClock, weekdayOf } from "@/lib/domain/dates";
 import { WEEK_ORDER, WEEKDAY_SHORT } from "@/lib/domain/weekdays";
 import type { DateKey, Weekday } from "@/types/common";
 import type {
@@ -418,25 +418,11 @@ export function describeReminder(minutes: number | null): string {
   return "1 day before";
 }
 
-// The current day and minute in an IANA zone (the browser's own zone is irrelevant).
+// The current wall-clock day and minute in an IANA zone (the browser's own zone is
+// irrelevant). Calendar times are wall-clock times, so they use this, not the user's
+// tracking day.
 export function nowIn(timeZone: string, instant: Date = new Date()): { date: DateKey; minutes: number } {
-  const values = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(instant)
-      .map((part) => [part.type, part.value]),
-  );
-  return {
-    date: `${values.year}-${values.month}-${values.day}`,
-    minutes: (Number(values.hour) % 24) * 60 + Number(values.minute),
-  };
+  return localClock(instant, timeZone);
 }
 
 // ---- Weekly review ----

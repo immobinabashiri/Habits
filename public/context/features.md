@@ -15,7 +15,7 @@ Everything listed here is implemented, unless marked otherwise. Evidence labels 
 | `/dashboard/streaks` | Session | Per-habit streaks and calendars |
 | `/dashboard/achievements` | Session | Achievements, `?show=all,unlocked,locked` |
 | `/dashboard/stats` | Session | Charts, `?range=7,30,90` (default 30) |
-| `/dashboard/settings` | Session | Profile, time zone, Telegram, streak bonuses, appearance, password |
+| `/dashboard/settings` | Session | Profile, time zone, day start time, Telegram, streak bonuses, appearance, password |
 | `/manifest.webmanifest` | Public | Web app manifest (`app/manifest.ts`), start URL `/dashboard` |
 
 Sidebar order (`components/dashboard/nav-items.ts`): Dashboard, Calendar, Achievements, Rewards, Stats, Streaks, Habits, Settings.
@@ -45,11 +45,23 @@ Files: `services/habits.ts`, `validation/habit.ts`, `components/habits/*`.
 
 **Exempt days:** from `startDate` to today + 366 days, at most 366 dates. A habit cannot be completed on an exempt day. Past dates are allowed (D8).
 
+## Day Start Time (custom day boundary, 2026-12-02)
+
+Files: `lib/domain/day-cycle.ts` (all rules), `services/settings.ts` (`setDayStart`), `components/settings/day-start-section.tsx`, `PUT /api/user/day-start`.
+
+- Each user chooses when their tracking day starts: any time from 00:00 to 11:59. Settings offers 15-minute steps; the API accepts any minute. The default is 00:00, which is exactly the old behaviour. Accounts created before the setting have no stored value and are read as 00:00.
+- A tracking day is named after the date it starts on. With 04:00: Monday 03:59 counts as Sunday, Monday 04:00 to Tuesday 03:59 is Monday, Tuesday 04:00 begins Tuesday.
+- It is worked out from the wall clock in the user's time zone, so daylight-saving changes never shift it. If the start time falls in a skipped hour, the day begins at the first minute after it.
+- **Used everywhere a habit day matters:** completion and undo, the Dashboard (date shown, progress, last 7 days, streaks, its rollover refresh), Streaks, Stats (including which day gems count for), Achievements and milestone dates, the Calendar's "today" and habit statuses, a new habit's start date, the exempt-day limit, and Telegram `/today` and reminder contents.
+- **Not affected:** calendar item times and the now-line, and Telegram reminder send times. These are clock times. A daily summary set for 01:00 with a 04:00 start reports the day that is still open.
+- **Changing it:** stored completions keep their days, so history and streaks stay the same. A **later** start that would move "today" back to a day that already ended (for example 04:00 chosen at 01:00) keeps today in place until the new start time comes around; the floor is stored as `settings.dayStartFloor`. An **earlier** start can end today sooner (the UI warns).
+- Saved per account in the database, so it follows the user across devices and logins.
+
 ## Daily completion
 
 Files: `services/completions.ts`, `domain/progress.ts`, `components/dashboard/today-habits.tsx`.
 
-- Only for **today**, computed by the server in the user's zone.
+- Only for **today**: the user's tracking day, computed by the server from their zone and Day Start Time.
 - Rejected when archived, before `startDate`, unscheduled or exempt (`NOT_AVAILABLE_TODAY`), or already done (`ALREADY_COMPLETED`).
 - Timed habits require minutes at or above the minimum. The dashboard slider runs from the minimum to where the last bonus block is earned, with a mark per block. The number box still accepts longer times.
 - Pays XP and gems; records a ledger entry only if gems > 0.
@@ -178,7 +190,9 @@ Files: `domain/stats.ts`, `services/stats.ts`, `components/stats/*`.
 
 `components/settings/*`, each section saving independently.
 
-Sections in page order: Profile, Time zone, Telegram, Streak bonuses, Appearance, Password.
+Sections in page order: Profile, Time zone, Day Start Time, Telegram, Streak bonuses, Appearance, Password.
+
+- Day Start Time: see the section above.
 
 - Profile: name 2 to 50. Email is read-only.
 - Time zone: all IANA zones plus UTC, or use the device's. Changes what counts as today.

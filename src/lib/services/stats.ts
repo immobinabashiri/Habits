@@ -4,7 +4,8 @@ import { Completion } from "@/lib/db/models/completion";
 import { Habit } from "@/lib/db/models/habit";
 import { Transaction } from "@/lib/db/models/transaction";
 import { User } from "@/lib/db/models/user";
-import { addDays, dateKeyOf, todayKey } from "@/lib/domain/dates";
+import { addDays } from "@/lib/domain/dates";
+import { dayCycleOf, trackingDayOf, trackingToday } from "@/lib/domain/day-cycle";
 import { LIMITS } from "@/lib/domain/defaults";
 import {
   computeRangeStats,
@@ -43,8 +44,9 @@ export async function getStatsData(userId: Types.ObjectId, range: StatsRange): P
   const user = await User.findById(userId);
   if (!user) throw new AppError("UNAUTHENTICATED");
 
-  const timezone = user.settings.timezone;
-  const today = todayKey(timezone);
+  const cycle = dayCycleOf(user.settings);
+  const timezone = cycle.timezone;
+  const today = trackingToday(cycle);
   const days = rangeDays(today, range);
   const from = days[0];
   // The ledger stores instants (UTC). Start a day early, then keep only entries that
@@ -87,7 +89,9 @@ export async function getStatsData(userId: Types.ObjectId, range: StatsRange): P
 
   const inRange = new Set(days);
   const entries: LedgerEntry[] = ledgerRows
-    .map((row) => ({ date: dateKeyOf(row.createdAt, timezone), type: row.type, amount: row.amount }))
+    // Same rule as completions: gems earned at 01:00 with a 04:00 start belong to the
+    // previous tracking day, next to the completion that paid them.
+    .map((row) => ({ date: trackingDayOf(row.createdAt, timezone, cycle.dayStart), type: row.type, amount: row.amount }))
     .filter((entry) => inRange.has(entry.date));
 
   const { daily, perHabit } = computeRangeStats(habits, rows, days, foldLedger(entries));

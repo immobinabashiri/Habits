@@ -11,6 +11,16 @@ export const DEFAULT_STREAK_MILESTONES: readonly StreakMilestone[] = [
 // Until the browser reports the real time zone (at sign-up), use UTC.
 export const DEFAULT_TIMEZONE = "UTC";
 
+// ---- Day start (custom day boundary) ----
+// When a user's tracking day begins, as wall-clock "HH:MM" in their zone. Midnight is
+// the default, which is exactly how the app worked before this setting existed.
+export const DEFAULT_DAY_START = "00:00";
+// The latest allowed start is just before noon. A later start would label most of a
+// day with the previous date (a 20:00 start makes Monday evening "Monday" but Monday
+// morning "Sunday"), which is more confusing than useful.
+export const DAY_START_LIMIT_MINUTES = 12 * 60; // exclusive
+export const DAY_START_STEP_MINUTES = 15; // choices offered in Settings
+
 // HTML app: MAXX. A timed habit earns at most this many bonus units per day.
 export const MAX_BONUS_UNITS = 4;
 

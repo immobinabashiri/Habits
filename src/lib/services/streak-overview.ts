@@ -3,7 +3,8 @@ import type { Types } from "mongoose";
 import { Completion, FreezeDecision } from "@/lib/db/models/completion";
 import { Habit } from "@/lib/db/models/habit";
 import { User } from "@/lib/db/models/user";
-import { addDays, todayKey } from "@/lib/domain/dates";
+import { addDays } from "@/lib/domain/dates";
+import { dayCycleOf, trackingToday } from "@/lib/domain/day-cycle";
 import {
   FREEZE_WINDOW_DAYS,
   LIMITS,
@@ -35,8 +36,9 @@ export async function getStreaksData(userId: Types.ObjectId): Promise<StreaksDat
   const user = await User.findById(userId);
   if (!user) throw new AppError("UNAUTHENTICATED");
 
-  const timezone = user.settings.timezone;
-  const today = todayKey(timezone);
+  const cycle = dayCycleOf(user.settings);
+  const timezone = cycle.timezone;
+  const today = trackingToday(cycle);
   const since = addDays(today, -STREAK_LOOKBACK_DAYS);
   const days = Array.from({ length: STREAK_HISTORY_DAYS }, (_, i) =>
     addDays(today, i - (STREAK_HISTORY_DAYS - 1)),

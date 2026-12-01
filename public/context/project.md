@@ -27,7 +27,9 @@ Economy values are largely self-set (habit XP and gems, milestone bonuses, rewar
 | Core habit | Earns XP only. Gems are forced to 0 |
 | Bonus habit | Earns XP and gems |
 | Timed habit | Completed by logging minutes; extra blocks earn a bonus |
-| DateKey | `YYYY-MM-DD` string for a calendar day in the user's time zone. Never a `Date` |
+| DateKey | `YYYY-MM-DD` string for a day in the user's time zone. Never a `Date` |
+| Tracking day | The user's habit day. It starts at their **Day Start Time** (default 00:00) and is named after the date it starts on: with 04:00, Tuesday 01:00 is still Monday. Completions, progress, streaks and stats use it (`lib/domain/day-cycle.ts`) |
+| Day Start Time | Per-user setting (`settings.dayStart`, 00:00 to 11:59) that sets when the tracking day starts |
 | Exempt day / skip day | A date that does not count for a habit. UI uses both "Exempt days" and "Skip day" |
 | Streak | Consecutive scheduled days completed. Computed, never stored |
 | Streak Freeze | Item bought with gems that rescues a recently missed day |
@@ -42,7 +44,8 @@ src/app/              Routes: public pages, /dashboard/*, /api/* route handlers 
                       plus metadata files (manifest.ts, icon.svg, apple-icon.png, favicon.ico)
 src/components/<area>/ UI per feature: dashboard, calendar, habits, rewards, streaks,
                       stats, achievements, settings, auth, layout, ui
-src/lib/domain/       Pure business rules, no I/O. Safe on client and server
+src/lib/domain/       Pure business rules, no I/O. Safe on client and server.
+                      day-cycle.ts = the ONLY place that decides the user's tracking day
 src/lib/services/     Business operations using the database. Server only
 src/lib/db/           Mongoose models and schema helpers. Server only
 src/lib/validation/   Zod schemas shared by client and server

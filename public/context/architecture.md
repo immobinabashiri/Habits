@@ -80,7 +80,7 @@ Fifteen Mongoose models in `src/lib/db/models/`. Every user-owned document has `
 
 | Model (file) | Purpose | Notable fields | Indexes |
 |---|---|---|---|
-| User (`user.ts`) | Account and settings | `email`, `name`, `passwordHash` (`select:false`), `settings{theme, reduceMotion, timezone, streakMilestones[]}`, `wallet{gems, totalGemsEarned, totalGemsSpent, xp, streakFreezes}`, `goals`, `seenLevel`, `habitOrder[]` (habit ids), `telegram{chatId, username, linkedAt}`, `notifications.telegram{enabled, habitReminder, incompleteReminder, dailySummary, calendarReminders}` | unique `email`; partial unique `telegram.chatId` (numbers only) |
+| User (`user.ts`) | Account and settings | `email`, `name`, `passwordHash` (`select:false`), `settings{theme, reduceMotion, timezone, dayStart, dayStartFloor, streakMilestones[]}`, `wallet{gems, totalGemsEarned, totalGemsSpent, xp, streakFreezes}`, `goals`, `seenLevel`, `habitOrder[]` (habit ids), `telegram{chatId, username, linkedAt}`, `notifications.telegram{enabled, habitReminder, incompleteReminder, dailySummary, calendarReminders}` | unique `email`; partial unique `telegram.chatId` (numbers only) |
 | Habit (`habit.ts`) | Definition | `name`, `icon`, `category`, `description`, `kind`, `schedule{kind:"weekdays", days[]}`, `xp`, `gems`, `timed`, `startDate`, `exemptDates[]`, `archivedAt` | `(userId, archivedAt)` |
 | Completion (`completion.ts`) | One per habit per day | `date`, `minutes`, `xp`, `gems`, `habitName`, `rewardSnapshot`, `completedAt`, `reversedAt` | unique `(userId, habitId, date)`; `(userId, date)` |
 | FreezeDecision (`completion.ts`) | Missed-day outcome | `date`, `decision: frozen or broken` | unique `(userId, habitId, date)` |
@@ -106,7 +106,7 @@ Only gems are in the ledger. **XP has no ledger**: `wallet.xp` is the only total
 
 ## API
 
-There are 30 route files in `src/app/api/`. All of them use `respond()` and `requireUserId()`, except NextAuth and three machine-facing routes: `/api/telegram/webhook` (Telegram's secret header), `/api/cron/notifications` and `/api/telegram/setup` (`Authorization: Bearer CRON_SECRET`). These three compare secrets in constant time (`secretsMatch`) and return their own small JSON bodies, not the `{ error }` contract.
+There are 31 route files in `src/app/api/`. All of them use `respond()` and `requireUserId()`, except NextAuth and three machine-facing routes: `/api/telegram/webhook` (Telegram's secret header), `/api/cron/notifications` and `/api/telegram/setup` (`Authorization: Bearer CRON_SECRET`). These three compare secrets in constant time (`secretsMatch`) and return their own small JSON bodies, not the `{ error }` contract.
 
 | Method and path | Body or query | Success |
 |---|---|---|
@@ -134,6 +134,7 @@ There are 30 route files in `src/app/api/`. All of them use `respond()` and `req
 | POST `/api/user/timezone` | `{timezone}` | `{ok}` |
 | POST `/api/user/seen-level` | | `{ok}` |
 | PUT `/api/user/habit-order` | `{habitIds[]}` | `{ok}` |
+| PUT `/api/user/day-start` | `{dayStart}` (`HH:MM`, 00:00 to 11:59) | `{dayStart}` |
 | POST `/api/calendar/items` | `calendarItemSchema` | 201 `{item}` |
 | PATCH `/api/calendar/items/:id` | any fields, optional `occurrenceDate` (change one day of a series) | `{item, occurrence}` |
 | DELETE `/api/calendar/items/:id` | `?date=` removes one day of a series | `{item}`, or 204 when deleted |
@@ -176,7 +177,7 @@ No browser client calls `GET /api/habits`, `GET /api/habits/:id` or `GET /api/re
 1. **`computeStreak` loop shape** (`domain/streaks.ts`): the step is computed inside the loop body on purpose, because of a Turbopack mis-compile noted in the comment. Do not "simplify" it into the `for` update clause.
 2. **Stored key formats** (above). Changing them breaks exactly-once payouts.
 3. **Wallet writes.** Always pair gem changes with a ledger entry, and keep the conditional-update pattern when spending. A test asserts ledger sum equals balance.
-4. **DateKey handling.** Never convert a DateKey through local time. Compare as strings; use `lib/domain/dates.ts`.
+4. **DateKey handling.** Never convert a DateKey through local time. Compare as strings; use `lib/domain/dates.ts`. **Habit "today" must come from `lib/domain/day-cycle.ts`** (custom day boundary); see `rules.md` → Dates.
 5. **Reward snapshots.** Completions and purchases deliberately copy names and prices, so history survives edits and deletes.
 6. **`getDashboard` is the source of truth** for award decisions. `awardProgress` and `decideMissedDay` depend on its output.
 7. **Rule duplication** (D10): auth rules live in two places.
@@ -187,7 +188,10 @@ No browser client calls `GET /api/habits`, `GET /api/habits/:id` or `GET /api/re
 ## Decisions to preserve
 
 - Streaks are always derived, never stored, so undo and freezes cannot desynchronise them.
-- The server decides "today"; clients never send a completion date.
+- The server decides "today"; clients never send a completion date. "Today" is the user's **tracking day** (time zone plus Day Start Time), computed from the wall clock, so daylight saving cannot shift it.
+- Completions store their tracking day as `date` when created. Changing the Day Start Time never rewrites stored days, so history and streaks are kept.
+- Changing the Day Start Time never moves "today" backwards (`settings.dayStartFloor`). Otherwise moving the start later just after midnight would reopen yesterday for free completions.
+- The Day Start Time is limited to 00:00 to 11:59. A later start would name most of a day after the previous date.
 - Undo takes back only the completion's XP and gems, and only for today. Paid milestones and achievements are kept.
 - Undo is refused when the gems were already spent (`UNDO_BLOCKED`).
 - Archive is reversible; delete is permanent but keeps completions, so totals stay correct.
@@ -241,4 +245,8 @@ Severity is my judgement. **None of these have been fixed in code.** Re-checked 
 - **D26 (Low). Deprecated Mongoose option.** `services/calendar.ts` (5 calls) and `services/telegram.ts` (1 call) pass `{ new: true }`, which Mongoose 9 documents as deprecated in favour of `returnDocument: "after"`. The rest of the code already uses `returnDocument`.
 - **D27 (Low). Brand name hardcoded.** `BRAND.name` lives in `lib/brand.ts`, but "Dayfacet" is typed directly in `dashboard-shell.tsx`, `sidebar.tsx`, `footer.tsx`, `logo.tsx`, `settings-view.tsx` and `app/page.tsx`. The viewport `themeColor` in `app/layout.tsx` repeats `BRAND.colors` as hex literals.
 - **D28 (Low). Webhook body limit relies on `Content-Length`.** `/api/telegram/webhook` rejects bodies over 256 KB only when the header says so, then calls `request.json()`. It is behind the secret header, so the risk is small.
+- **D30 (Low, by design). Day Start Time edge cases** (2026-12-02):
+  - Stats assigns **gem ledger** entries to days from their timestamps with the **current** start time. After a change, older gems earned between midnight and the new start move to the previous day in the gem chart. Completions, XP, rates and streaks are unaffected, because they use the stored day.
+  - The floor protects only **start-time** changes. A **time zone** change can still move "today" backwards (D16 is unchanged).
+  - A **later** start chosen in the evening ends nothing early, but an **earlier** start chosen after midnight ends the current day at once. The UI warns, and Streak Freezes still apply.
 - **D29 (Low). Calendar has no day rollover.** Unlike the Dashboard, a Calendar page left open past midnight keeps the old `today` (highlight, overdue list, week review) until the user navigates.

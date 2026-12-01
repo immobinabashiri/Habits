@@ -13,6 +13,11 @@ export interface UserSettings {
   theme: ThemePreference;
   reduceMotion: boolean;
   timezone: string; // IANA name, e.g. "Asia/Tehran"
+  // When the user's tracking day starts, "HH:MM" wall clock (00:00 to 11:59).
+  // Missing on accounts created before the setting existed: read as "00:00".
+  dayStart: string;
+  // See DayCycle.floor in lib/domain/day-cycle.ts. null almost always.
+  dayStartFloor: string | null;
   streakMilestones: StreakMilestone[];
 }
 
