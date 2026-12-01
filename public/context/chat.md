@@ -2,6 +2,38 @@
 
 **Inferred purpose:** this file was empty, with no stated purpose. Its name suggests conversation notes, so it is used as a short log between sessions. Reassign it if something else was intended. Newest entry first.
 
+## 2026-12-02: Telegram flow check
+
+- **Asked:** make sure the Telegram flow works and has no issues, then commit and push.
+- **How it was checked:** a line-by-line review of the whole flow (config, linking, webhook, bot commands and buttons, preferences, cron dispatcher, setup route), plus a 55-check scratch suite run against the **real** application code. It used in-memory fakes for the Mongoose models and `getDashboard`, and a local fake Telegram Bot API. No database and no real Telegram were contacted. The suite is not in the repository (it lives in the session's scratch folder). Its coverage: linking (single use, expiry, replacement, conflicts), every command and button, duplicate and failed updates, blocking, webhook/cron/setup auth, time zones, the 60-minute and 15-minute windows, exactly-once delivery under overlapping runs, dry runs, 429, and blocked chats.
+- **Bug found and fixed:** habit lists in `/today` and the reminders had no length cap. A user with roughly 60+ long-named habits due at once would exceed Telegram's 4096-character limit, so `/today` got no reply and the reminder was retried every run without ever arriving. `list()` in `src/lib/telegram/messages.ts` now stops at 3,500 characters and adds "…and N more".
+- **Not bugs, worth knowing:**
+  - The bot token, webhook secret and `CRON_SECRET` are in the pushed `.env` (D2). Anyone with that file could redirect the webhook and forge updates. Rotating them is the fix.
+  - Calendar reminders load at most 500 items with a reminder per user per run.
+  - A crash between claiming a log and sending leaves that one message unsent (at most once, by design).
+  - The "Connected!" text always names the default 9 AM / 8 PM times, even when saved preferences differ.
+  - The username check rejects valid bot names shorter than 7 characters.
+
+## 2026-12-02: `prompt.md` run again (audit brief)
+
+- **Asked:** run `prompt.md`, which now holds the same documentation-audit brief as the 2026-11-30 session.
+- **Found:** nothing in the project changed since 2026-11-30. No new commits (`HEAD` is still `6852621`); no source, config, test or untracked files modified; only this folder, `docs/TELEGRAM_SETUP_TODO.md` and `prompt.md` itself.
+- **Re-confirmed:** `.env` is still tracked and not ignored (D2); 183 `._*` files are still committed (D24); `.env.example` and the two test files are still missing (D25); `tsc` is clean; ESLint has 0 problems in real source.
+- **Changed:** `project.md` (`prompt.md` now holds the audit brief), `done.md` (log), this entry. Nothing else needed correcting.
+
+## 2026-11-30: Full re-audit and context synchronisation
+
+- **Asked:** a documentation-only review of the whole project and of this folder, correcting anything out of date. No code changes.
+- **Read:** all of `src/` (domain, services, models, validation, Telegram, all 30 API routes, all pages, every component), `tests/`, configuration, `docs/`, the git history and every file here. `.env` was checked for key names and value formats only; no value was printed or recorded.
+- **Checks:** `tsc --noEmit --incremental false` clean. ESLint: 0 problems in source, but 127 parse errors from committed `._*` files (D24). Tests not run (`service.test.ts` would wipe the remote database).
+- **Main findings:**
+  - **D2 was recorded as fixed but is not.** `.env` is tracked and pushed to `origin/main`, with all 8 secrets set. The `.env*` ignore rule was removed in commit `a362f59`.
+  - **D25:** `.env.example`, the `.gitignore` change, `tests/calendar.test.ts` and `tests/notifications.test.ts`, all reported in the 2026-11-06 entries below, are not in the repository or its history. Treat the test results reported below as unverifiable here.
+  - New low-severity items D26 to D29 (deprecated Mongoose option, hardcoded brand name, webhook body limit, Calendar day rollover).
+  - Everything else described in these files matched the code, apart from smaller drift fixed in place.
+- **Changed:** `project.md` (history, directory map, warnings), `stack.md` (env vars, tests, static checks), `architecture.md` (boundaries, state patterns, data model, API exceptions, D2, D10, D13, D24 to D29), `features.md` (routes, sidebar, Settings, Telegram status, calendar reminders), `rules.md`, `ui.md`, `done.md`, `current-task.md`, this entry, and the out-of-date `.env` and `.gitignore` claims in `docs/TELEGRAM_SETUP_TODO.md`. `prompt.md` was left unchanged.
+- **Next session should read:** `project.md`, then `current-task.md`. Start with D2.
+
 ## 2026-11-06: Dayfacet branding and Telegram notifications
 
 Again a Royal Motion brief, applied to this app.
@@ -9,10 +41,10 @@ Again a Royal Motion brief, applied to this app.
 - **Name:** **Dayfacet**, chosen from 5 finalists after .com registry checks and web searches (`docs/BRANDING.md`). Trademark clearance and buying the domain are still to do. Only user-facing text changed; package, database and env names are the same.
 - **Assets:** a gem mark (`public/brand/`), `src/app/favicon.ico` (16/32/48), `icon.svg`, `apple-icon.png`, a web manifest, an Open Graph image, and a 640px Telegram avatar. The in-app logo uses the same gem.
 - **Telegram:** linking, bot commands, webhook, preferences in Settings, and the reminder dispatcher (rules in `features.md`). No new dependencies. One extra, optional, test-only variable: `TELEGRAM_API_BASE_URL`.
-- **Env:** `.env` got the 4 new names with empty values (nothing else touched). `.env.example` added. `.gitignore` now ignores env files (resolves D2's ignore half).
+- **Env:** `.env` got the 4 new names with empty values (nothing else touched). `.env.example` added. `.gitignore` now ignores env files (resolves D2's ignore half). *(Correction 2026-11-30: neither `.env.example` nor the `.gitignore` change is in this repository, and `.env` is committed. See D2, D25.)*
 - **Cron:** no cron file existed (the expected "cron.job.org" was not in the project). Added `docs/CRON_JOBS.md`: one job, every 5 minutes.
 - **Tests:**
-  - `tests/notifications.test.ts`: 15/15.
+  - `tests/notifications.test.ts`: 15/15. *(Correction 2026-11-30: this file is not in the repository; D25.)*
   - End-to-end against a **mock Telegram server**: 89/89, covering branding assets, the unconfigured server, webhook auth, linking (single use, expiry, conflicts), duplicate updates, every command and button, cron auth, time zones, exactly-once under concurrent runs, calendar reminders, 429, blocked chats, disconnect, the preferences API and the setup endpoint. A further check confirmed logs contain no secrets.
   - A real bug found and fixed: Settings crashed when preferences were copied from a Mongoose sub-document.
 - **Manual steps left:** everything in `docs/TELEGRAM_SETUP_TODO.md` (BotFather, secrets, deploy, the webhook setup call, the cron job).
@@ -25,7 +57,7 @@ Again a Royal Motion brief, applied to this app.
 - **Habits:** read live from the habit system (schedule, exempt days, completions, freezes, custom order), never copied. Checking habits off stays on the Dashboard, where rewards are paid; the calendar links each habit to its record (`habit-card.tsx` got an `id` for that).
 - **Data:** three new collections (`CalendarItem`, `WeekPlan`, `PlanTemplate`). Nothing existing changed. Times are wall clock in the user's zone, like DateKeys.
 - **Sidebar:** Calendar sits right after Dashboard.
-- **Tests:** `tests/calendar.test.ts` 25/25 (run with jiti and the `@/` alias). End-to-end 120/120 on an isolated production build with a throwaway DB, run twice. It covers the API rules, isolation between two users, every view, the form, mouse and touch drag, filters, reminders, the keyboard, time zones, phones and all 5 themes. Earlier suites: regression 20/20, interaction 20/20, reorder 45/45, slider 46/47 (the known invalid check). 5-theme audit: 0 errors. The only findings are the month day buttons, whose real tap area is the whole cell.
+- **Tests:** `tests/calendar.test.ts` 25/25 (run with jiti and the `@/` alias). *(Correction 2026-11-30: this file is not in the repository; D25.)* End-to-end 120/120 on an isolated production build with a throwaway DB, run twice. It covers the API rules, isolation between two users, every view, the form, mouse and touch drag, filters, reminders, the keyboard, time zones, phones and all 5 themes. Earlier suites: regression 20/20, interaction 20/20, reorder 45/45, slider 46/47 (the known invalid check). 5-theme audit: 0 errors. The only findings are the month day buttons, whose real tap area is the whole cell.
 - **Not done:** email/push reminders, editing a template's lines (save a week again instead), dragging habits (they follow their schedule), "this and following" edits of a series, a per-item colour picker (colour follows the type).
 
 ## 2026-11-06: Habit reordering and sidebar order
@@ -139,7 +171,7 @@ Again a Royal Motion brief, applied to this app.
 - 🟡 **Progress fill** still animates `width` rather than `transform` (small and infrequent, so it was left).
 - ⬜ **Exit animations** for dialogs and toasts were left out deliberately.
 - ⬜ **Older audit items** are still open: `.env` not in `.gitignore`, `public/context/` publicly served, `tests/service.test.ts` dropping the remote database, no login rate limiting.
-- ⬜ **Skills folder:** the installed skills in `.claude/` make `npm run lint` fail and are scanned by Tailwind. This is waiting on the owner's decision about git.
+- ⬜ **Skills folder:** the installed skills in `.claude/` make `npm run lint` fail and are scanned by Tailwind. This is waiting on the owner's decision about git. *(2026-11-30: there is no `.claude/` folder in this repository; lint now fails for a different reason, D24.)*
 
 ## 2026-11-03: Refinement pass
 

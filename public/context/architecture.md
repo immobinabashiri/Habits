@@ -19,14 +19,14 @@ Server   app/api/*/route.ts (auth, parse, validate)  |
 Dependency rules actually followed:
 
 - `domain` imports only `domain` and types. It is safe in the browser, and `today-habits.tsx` calls `computeReward` for a live preview.
-- `services`, `db` and `connectDB` are marked `server-only`.
+- `services`, `db`, `connectDB`, `lib/config/server-env.ts` and `lib/telegram/api.ts` are marked `server-only`.
 - Components never import services or models at runtime. `settings-view.tsx` imports a type only.
-- Exceptions to the marker: `lib/auth/auth.ts`, `lib/api/http.ts` and `utils/auth.ts` lack `server-only` (D14).
+- Exceptions to the marker: `lib/auth/auth.ts`, `lib/api/http.ts` and `utils/auth.ts` lack `server-only` (D14). `lib/auth/rules.ts`, `lib/auth/error-messages.ts` and `lib/telegram/messages.ts` lack it on purpose: they are pure and safe anywhere.
 
 ## Server and client boundary
 
 - Every page in `app/` is a Server Component that checks the session, calls a service **directly** with no HTTP hop, and passes plain data to a view. This gives first-paint data with no loading flash.
-- 25 files are `"use client"`. Fully server-rendered views: `stats-view.tsx`, `achievements-view.tsx`, `bar-chart.tsx`, and leaf panels.
+- 39 files are `"use client"` (counted 2026-11-30; including the two drag hooks and `app/error.tsx`). Fully server-rendered views: `stats-view.tsx`, `achievements-view.tsx`, `bar-chart.tsx`, `settings-view.tsx` (its sections are client), and leaf panels.
 - `DashboardShell` is a client component that receives `footer` and `children` from the server layout as props.
 - Reads go page -> service. Writes go browser -> `/api/*` -> service. There are **no Server Actions**.
 
@@ -40,10 +40,12 @@ No global store and no React Context. State is local `useState`, initialised fro
 | Local upsert | Habits, Rewards | API returns the changed entity; the list is patched |
 | Server re-render | Streaks, Settings | `router.refresh()` |
 | URL state, no client JS | Stats (`?range=`), Achievements (`?show=`) | `Link` navigation |
+| URL state plus local upsert | Calendar (`?view=&date=`) | Items, week plan and templates are patched locally; navigation goes through `router.push`, and the view resets its state when new server data arrives |
+| Polling | Settings → Telegram | Every 3 s while a link is open, `GET /api/user/telegram` until connected or expired |
 
 Other client persistence: `localStorage` for theme and reduce motion (`lib/theme.ts`, read with `useSyncExternalStore`; see `ui.md`), and the `sidebar-collapsed` cookie, so the server renders the right width.
 
-**Day rollover:** `DashboardView` checks once a minute and on window focus whether `todayKey(timezone)` changed, then calls `router.refresh()`. Dashboard and Streaks pages use `key={today...}` to reset client state on a new day.
+**Day rollover:** `DashboardView` checks once a minute and on window focus whether `todayKey(timezone)` changed, then calls `router.refresh()`. Dashboard and Streaks pages use `key={today...}` to reset client state on a new day. The Calendar re-reads the clock every 15 s for its now-line and in-page reminder alerts, but its `today` (highlight, overdue) stays at the server value until navigation (D29).
 
 ## Key execution flow: completing a habit
 
@@ -78,7 +80,7 @@ Fifteen Mongoose models in `src/lib/db/models/`. Every user-owned document has `
 
 | Model (file) | Purpose | Notable fields | Indexes |
 |---|---|---|---|
-| User (`user.ts`) | Account and settings | `email`, `name`, `passwordHash` (`select:false`), `settings{theme, reduceMotion, timezone, streakMilestones[]}`, `wallet{gems, totalGemsEarned, totalGemsSpent, xp, streakFreezes}`, `goals`, `seenLevel` | unique `email` |
+| User (`user.ts`) | Account and settings | `email`, `name`, `passwordHash` (`select:false`), `settings{theme, reduceMotion, timezone, streakMilestones[]}`, `wallet{gems, totalGemsEarned, totalGemsSpent, xp, streakFreezes}`, `goals`, `seenLevel`, `habitOrder[]` (habit ids), `telegram{chatId, username, linkedAt}`, `notifications.telegram{enabled, habitReminder, incompleteReminder, dailySummary, calendarReminders}` | unique `email`; partial unique `telegram.chatId` (numbers only) |
 | Habit (`habit.ts`) | Definition | `name`, `icon`, `category`, `description`, `kind`, `schedule{kind:"weekdays", days[]}`, `xp`, `gems`, `timed`, `startDate`, `exemptDates[]`, `archivedAt` | `(userId, archivedAt)` |
 | Completion (`completion.ts`) | One per habit per day | `date`, `minutes`, `xp`, `gems`, `habitName`, `rewardSnapshot`, `completedAt`, `reversedAt` | unique `(userId, habitId, date)`; `(userId, date)` |
 | FreezeDecision (`completion.ts`) | Missed-day outcome | `date`, `decision: frozen or broken` | unique `(userId, habitId, date)` |
@@ -89,9 +91,9 @@ Fifteen Mongoose models in `src/lib/db/models/`. Every user-owned document has `
 | AchievementUnlock (`achievement.ts`) | Achievements and milestones | `key`, `kind`, `title`, `xp`, `habitId`, `unlockedOn` | unique `(userId, key)` |
 | CalendarItem (`calendar.ts`) | Event, task, reminder, note or goal; one document per series | `type`, `title`, `notes`, `category`, `priority`, `date`, `allDay`, `startTime`, `endTime` (wall clock), `recurrence{freq, interval, days[], until}`, `reminderMinutes`, `completedDates[]`, `skippedDates[]`, `templateId` | `(userId, date)` |
 | WeekPlan (`calendar.ts`) | Weekly priorities | `weekStart`, `priorities[{id, text, done}]` | unique `(userId, weekStart)` |
-| TelegramLinkToken (`telegram.ts`) | Pending "Connect Telegram" links | `tokenHash` (SHA-256 only), `expiresAt`, `usedAt` | unique `tokenHash`; TTL on `expiresAt` |
-| TelegramUpdate (`telegram.ts`) | Webhook updates already handled | `updateId` | unique `updateId`; TTL 7 days |
-| NotificationLog (`telegram.ts`) | Duplicate guard for scheduled messages | `key` (kind + local day, or item + day), `kind`, `status` | unique `(userId, key)`; TTL 60 days |
+| TelegramLinkToken (`telegram.ts`) | Pending "Connect Telegram" links | `tokenHash` (SHA-256 only), `expiresAt`, `usedAt` | unique `tokenHash`; `(userId)`; TTL on `expiresAt` |
+| TelegramUpdate (`telegram.ts`) | Webhook updates already handled | `_id` = Telegram `update_id`, `updateId`, `receivedAt` | uniqueness through `_id`; TTL 7 days on `receivedAt` |
+| NotificationLog (`telegram.ts`) | Duplicate guard for scheduled messages | `_id` = `"<userId>:<key>"`, `key` (kind + local day, or item + day), `kind`, `date`, `status`, `error` | uniqueness through `_id`; `(userId, createdAt desc)`; TTL 60 days on `createdAt` |
 | PlanTemplate (`calendar.ts`) | Reusable week | `name`, `entries[{weekday, type, title, category, priority, allDay, startTime, endTime, reminderMinutes}]` | `(userId, createdAt)` |
 
 Key formats, which are stored data and must not change:
@@ -104,7 +106,7 @@ Only gems are in the ledger. **XP has no ledger**: `wallet.xp` is the only total
 
 ## API
 
-All routes use `respond()` and `requireUserId()`, except NextAuth. There are 30 route files in `src/app/api/`.
+There are 30 route files in `src/app/api/`. All of them use `respond()` and `requireUserId()`, except NextAuth and three machine-facing routes: `/api/telegram/webhook` (Telegram's secret header), `/api/cron/notifications` and `/api/telegram/setup` (`Authorization: Bearer CRON_SECRET`). These three compare secrets in constant time (`secretsMatch`) and return their own small JSON bodies, not the `{ error }` contract.
 
 | Method and path | Body or query | Success |
 |---|---|---|
@@ -179,6 +181,8 @@ No browser client calls `GET /api/habits`, `GET /api/habits/:id` or `GET /api/re
 6. **`getDashboard` is the source of truth** for award decisions. `awardProgress` and `decideMissedDay` depend on its output.
 7. **Rule duplication** (D10): auth rules live in two places.
 8. **`tests/service.test.ts` wipes the database** (D3).
+9. **Notification duplicate keys** (`habitReminder:<date>`, `calendarReminder:<itemId>:<date>`, stored as `_id = "<userId>:<key>"`) are claimed **before** sending. Changing the format would resend that day's messages.
+10. **`getDashboard`'s "due today" rule** is reused by Telegram (`todayHabitLines`). Change it in one place and both follow; do not re-implement it.
 
 ## Decisions to preserve
 
@@ -193,12 +197,12 @@ No browser client calls `GET /api/habits`, `GET /api/habits/:id` or `GET /api/re
 
 ## Known limitations and technical debt
 
-Severity is my judgement. **None of these have been changed.**
+Severity is my judgement. **None of these have been fixed in code.** Re-checked against the source on 2026-11-30: D1, D3 to D23 still hold as written (D2 corrected, D10 extended); D24 to D29 are new.
 
 ### High
 
 - **D1. Context docs are publicly served.** `public/context/*.md`, including this register, is web-accessible once deployed. Move out of `public/`.
-- **D2. `.env` was not git-ignored. Fixed 2026-11-06:** `.gitignore` now ignores `.env` and `.env.*` (except `.env.example`). Rotating the secrets is still needed if a copy was ever pushed. Original note: The env section of `.gitignore` is empty, and `.env` holds real values. A `git init` plus `git add .` would commit the database credentials and auth secret. Add an ignore rule; rotate the secrets if this copy was ever pushed. Whether it was is **Unknown**. **Inferred:** the folder name `Habits-main` looks like a GitHub archive download, so check this.
+- **D2. CRITICAL: secrets are committed and pushed (re-verified 2026-11-30).** `.env` is tracked by git and is on `origin/main` (GitHub). Commit `a362f59` deleted create-next-app's `.env*` ignore rule and committed `.env` in the same change; the "env files" section of `.gitignore` has been empty ever since. All 8 values are set: the remote MongoDB URI with credentials, `NEXTAUTH_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET`, plus the bot username and URLs. **The "Fixed 2026-11-06" note that used to be here was wrong for this repository:** the `.gitignore` change and `.env.example` it described are not present (D25). What it takes to resolve: rotate every secret (database password, `NEXTAUTH_SECRET`, `/revoke` the bot token in BotFather, new webhook and cron secrets); stop tracking `.env` and restore an ignore rule; consider purging it from history (removing it in a new commit does not remove it from earlier commits). Whether the GitHub repository is public is **Unknown**.
 - **D3. `tests/service.test.ts` drops the database** named by `MONGO_URI` with no safety check, and the current value is remote.
 - **D4. No rate limiting on auth.** `RATE_LIMITED` is defined but never thrown, so password guessing is unthrottled. **Unknown** whether a host-level limit exists.
 
@@ -218,10 +222,10 @@ Severity is my judgement. **None of these have been changed.**
 ### Low
 
 - **D9. Dead code and fields.** `TimeLog` is only ever deleted, never written. `SignOutButton`, `toPublicUser` and `PublicUser` have no consumers. `User.settings.theme` and `reduceMotion` are never used (the real values are in localStorage). `User.goals` is never used. Transaction type `adjustment` is never written. Error code `FORBIDDEN` is never thrown. `NavItem.ready` is always true, so the "Soon" branch never renders. `public/*.svg` are unreferenced.
-- **D10. Duplicated logic.** Auth constants in `auth.ts` and `rules.ts`. `isDuplicateKeyError` in `auth.ts` and `ledger.ts`. `isValidTimeZone` in `dates.ts` and `models/user.ts`. Date-key validation in `dates.ts` and `schema-helpers.ts`. See also the UI duplicates in `rules.md`.
+- **D10. Duplicated logic.** Auth constants in `auth.ts` and `rules.ts`. The Mongo duplicate-key check (`code === 11000`) is written 5 times: `isDuplicateKeyError` in `auth.ts` and `ledger.ts`, `isDuplicateKey` in `services/telegram.ts`, `services/telegram-bot.ts` and `services/notifications.ts`. `isValidTimeZone` in `dates.ts` and `models/user.ts`. Date-key validation in `dates.ts` and `schema-helpers.ts`. The `HH:MM` pattern in `domain/calendar.ts` and `models/user.ts`. See also the UI duplicates in `rules.md`.
 - **D11. Rule mismatches.** Sign-up requires first and last names of 3+ characters, so short real names like "Li" are refused, while Settings allows a 2-character display name. (The `FreezeShop` copy about "one missed day" was corrected in the redesign.)
 - **D12. Google sign-in has no entry point in the UI.** A Google session also hides the password form, even for accounts linked to an existing password.
-- **D13. Stale comments and messages.** `connectDB` refers to `.env.example` and `.env.local`, neither of which is used. `src/app/page.tsx` refers to a nonexistent `(public)/layout.tsx`. `types/achievement.ts` says `a1..a11`, while only `a1..a10` exist. `defaults.ts` says the zone is reported "at sign-up"; it happens on dashboard load. `dashboard/layout.tsx` says other pages come "later".
+- **D13. Stale comments and messages.** `connectDB` refers to `.env.example` and `.env.local`, neither of which exists or is used. (A comment in `src/app/page.tsx` about a nonexistent `(public)/layout.tsx` was gone by 2026-11-30.) `types/achievement.ts` says `a1..a11`, while only `a1..a10` exist. `defaults.ts` says the zone is reported "at sign-up"; it happens on dashboard load. `dashboard/layout.tsx` says other pages come "later".
 - **D14. Missing `server-only` markers** on `lib/auth/auth.ts`, `lib/api/http.ts` and `utils/auth.ts`.
 - **D18. Repeated computation.** One completion can rebuild the full dashboard up to 3 times in `awardProgress`, plus the Achievements page reuses the whole dashboard. `getServerSession` runs in both `page.tsx` and `Navbar` on the home page. Acceptable at current scale (**Inferred**).
 - **D19. Streaks page ignores achievement rewards.** After a freeze, `streaks-view.tsx` announces milestones but not achievements that were unlocked; the Dashboard shows both.
@@ -229,3 +233,12 @@ Severity is my judgement. **None of these have been changed.**
 - **D21. Password change leaves other sessions active.** Stated in the UI, so it is a known behaviour.
 - **D22. No i18n.** English and `en-US` formatting are hard-coded throughout.
 - **D23. Remaining UI duplication after the redesign.** Helpers listed in `rules.md` are still copied, and the redesign deliberately did not merge them.
+
+### Added 2026-11-30
+
+- **D24 (Medium). macOS metadata files are committed.** 183 `._*` AppleDouble files (for example `src/app/._layout.tsx`, `public/._next.svg`) are tracked. They break `npm run lint` (127 "Invalid character" parsing errors; real source is clean) and add noise to every listing. Empty `install/` and `zod/` folders also sit at the root. **Inferred:** copied from a macOS archive or external drive.
+- **D25 (High). Documentation described files this repository does not have.** `.env.example`, the `.gitignore` env rule, `tests/calendar.test.ts` and `tests/notifications.test.ts` were reported as added on 2026-11-06 (`chat.md`). None exist, and none appear anywhere in git history. The calendar and Telegram application code does exist. **Inferred:** the 2026-11-06 work was done in another copy of the project, and only part of it was brought here. The reported test results cannot be reproduced from this repository.
+- **D26 (Low). Deprecated Mongoose option.** `services/calendar.ts` (5 calls) and `services/telegram.ts` (1 call) pass `{ new: true }`, which Mongoose 9 documents as deprecated in favour of `returnDocument: "after"`. The rest of the code already uses `returnDocument`.
+- **D27 (Low). Brand name hardcoded.** `BRAND.name` lives in `lib/brand.ts`, but "Dayfacet" is typed directly in `dashboard-shell.tsx`, `sidebar.tsx`, `footer.tsx`, `logo.tsx`, `settings-view.tsx` and `app/page.tsx`. The viewport `themeColor` in `app/layout.tsx` repeats `BRAND.colors` as hex literals.
+- **D28 (Low). Webhook body limit relies on `Content-Length`.** `/api/telegram/webhook` rejects bodies over 256 KB only when the header says so, then calls `request.json()`. It is behind the secret header, so the risk is small.
+- **D29 (Low). Calendar has no day rollover.** Unlike the Dashboard, a Calendar page left open past midnight keeps the old `today` (highlight, overdue list, week review) until the user navigates.

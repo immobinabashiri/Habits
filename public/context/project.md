@@ -1,8 +1,10 @@
 # Project overview
 
-Start here. Audited against the source on 2026-11-03.
+Start here. First audited against the source on 2026-11-03; fully re-audited and synchronised on 2026-11-30 (see `chat.md`).
 
 > **WARNING: this folder is inside `public/`.** Next.js serves everything in `public/`, so once deployed these files are readable by anyone at `/context/<file>.md`. No middleware or rewrite blocks that path. They contain no secrets, but they do describe known weaknesses (see `architecture.md`). Move the folder out of `public/` before deploying. See D1.
+
+> **CRITICAL (2026-11-30): real secrets are committed to git and pushed.** `.env` is tracked (since commit `a362f59`) and present on `origin/main`; all 8 variables in it hold values, including the database URI, `NEXTAUTH_SECRET`, the Telegram bot token, the webhook secret and `CRON_SECRET`. The `.gitignore` fix described in older entries is **not** in this repository. See D2.
 
 ## Evidence labels used in all context files
 
@@ -36,26 +38,34 @@ Economy values are largely self-set (habit XP and gems, milestone bonuses, rewar
 ## Directory map
 
 ```
-src/app/              Routes: public pages, /dashboard/*, /api/* route handlers
-src/components/<area>/ UI per feature: dashboard, habits, rewards, streaks, stats,
-                      achievements, settings, auth, layout, ui
+src/app/              Routes: public pages, /dashboard/*, /api/* route handlers (30),
+                      plus metadata files (manifest.ts, icon.svg, apple-icon.png, favicon.ico)
+src/components/<area>/ UI per feature: dashboard, calendar, habits, rewards, streaks,
+                      stats, achievements, settings, auth, layout, ui
 src/lib/domain/       Pure business rules, no I/O. Safe on client and server
 src/lib/services/     Business operations using the database. Server only
 src/lib/db/           Mongoose models and schema helpers. Server only
 src/lib/validation/   Zod schemas shared by client and server
 src/lib/api/          http.ts = server route helpers; *-client.ts = browser fetch wrappers
 src/lib/auth/         NextAuth options, session helper, auth rules and messages
+src/lib/config/       server-env.ts: Telegram and CRON_SECRET config, secret comparison. Server only
+src/lib/telegram/     api.ts = Bot API client (server only); messages.ts = every bot text (pure)
 src/lib/errors.ts     Error catalogue shared by client and server
+src/lib/brand.ts      Product name, copy and colours (BRAND), siteUrl()
 src/lib/theme.ts      Theme registry and reduce-motion state (localStorage)
-src/styles/           Theme tokens, shared visual primitives, backdrop
 src/lib/sidebar.ts    Sidebar cookie name
+src/styles/           Theme tokens, shared visual primitives, backdrop
 src/types/            Shared TypeScript types (records, public DTOs, page data)
 src/utils/            connectDB (server only), bcrypt helpers
-tests/                Two hand-rolled test scripts. See stack.md for the danger note
-public/               Default Next.js SVGs (unreferenced) and this context folder
+tests/                Two hand-rolled test scripts (domain, service). See stack.md
+docs/                 Operator docs: BRANDING.md, CRON_JOBS.md, TELEGRAM_SETUP_TODO.md
+public/brand/         Logo, PWA icons, Open Graph image, Telegram bot avatar
+public/               Also default Next.js SVGs (empty, unreferenced) and this context folder
 ```
 
 The folders match the real dependencies, checked by tracing imports. One caveat: `src/lib/api/` mixes server (`http.ts`) and browser (`*-client.ts`, `client.ts`) code.
+
+The repository also contains 183 committed macOS metadata files (`._*`, "AppleDouble") alongside real files, plus empty `install/` and `zod/` folders at the root. None are used; see D24.
 
 ## Where to read next
 
@@ -69,11 +79,18 @@ The folders match the real dependencies, checked by tracing imports. One caveat:
 | `done.md` | Implemented functionality checklist |
 | `current-task.md` | Current work state |
 | `chat.md` | Session hand-off log |
-| `prompt.md` | The onboarding prompt that produced these files |
+| `prompt.md` | The most recent task brief. It is overwritten per task. Since 2026-11-30 it holds the documentation-audit brief (review the project, synchronise this folder, no code changes); earlier briefs are summarised in `chat.md` |
+| `docs/BRANDING.md` | Why the name Dayfacet, brand assets |
+| `docs/TELEGRAM_SETUP_TODO.md` | Manual steps to switch Telegram on |
+| `docs/CRON_JOBS.md` | The scheduled notification job |
+
+## Project history
+
+Since this audit the folder is a git repository (branch `main`, remote `origin` on GitHub, in sync at commit `6852621`). The log has 14 commits from 2026-10-17 to 2026-11-08 with short messages ("add models", "APIs", "complete", "all"). Most of the work described in `chat.md`, including this context folder, arrived in the last commit, so the log gives dates only roughly. There is no changelog.
 
 ## Unknown
 
-- Whether the app is deployed, and where. No deployment config exists.
-- Project history. This copy is not a git repository and has no changelog.
+- Whether the app is deployed, and where. No deployment config exists. `.env` has an `https` non-local `NEXT_PUBLIC_SITE_URL`, which suggests a planned or real public address (**Inferred**).
+- Whether the GitHub repository is public or private. This matters for D2.
 - Roadmap, beyond code comments mentioning a future monthly schedule kind.
 - Usage, scale and backup arrangements of the database.

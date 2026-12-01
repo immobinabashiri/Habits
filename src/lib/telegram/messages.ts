@@ -169,8 +169,23 @@ export interface HabitLine {
   done: boolean;
 }
 
+// Telegram rejects messages over 4096 characters. An account can have 100 habits with
+// 60-character names, so the list is cut to leave room for the rest of the message.
+const MAX_LIST_CHARS = 3500;
+
 function list(habits: HabitLine[]): string {
-  return habits.map((h) => `${h.done ? "✅" : "⬜"} ${escapeHtml(h.name)}`).join("\n");
+  const lines: string[] = [];
+  let used = 0;
+  for (const [index, habit] of habits.entries()) {
+    const line = `${habit.done ? "✅" : "⬜"} ${escapeHtml(habit.name)}`;
+    if (used + line.length + 1 > MAX_LIST_CHARS) {
+      lines.push(`…and ${habits.length - index} more`);
+      break;
+    }
+    lines.push(line);
+    used += line.length + 1;
+  }
+  return lines.join("\n");
 }
 
 export function today(habits: HabitLine[], site: string): BotMessage {

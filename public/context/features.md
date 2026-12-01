@@ -15,7 +15,10 @@ Everything listed here is implemented, unless marked otherwise. Evidence labels 
 | `/dashboard/streaks` | Session | Per-habit streaks and calendars |
 | `/dashboard/achievements` | Session | Achievements, `?show=all,unlocked,locked` |
 | `/dashboard/stats` | Session | Charts, `?range=7,30,90` (default 30) |
-| `/dashboard/settings` | Session | Profile, time zone, bonuses, appearance, password |
+| `/dashboard/settings` | Session | Profile, time zone, Telegram, streak bonuses, appearance, password |
+| `/manifest.webmanifest` | Public | Web app manifest (`app/manifest.ts`), start URL `/dashboard` |
+
+Sidebar order (`components/dashboard/nav-items.ts`): Dashboard, Calendar, Achievements, Rewards, Stats, Streaks, Habits, Settings.
 
 ## Accounts
 
@@ -34,7 +37,8 @@ Files: `services/habits.ts`, `validation/habit.ts`, `components/habits/*`.
 - **Core habits always have gems = 0**, enforced in `createHabit`, `updateHabit` and again in `computeReward`.
 - Archive pauses a habit and keeps history. It can be restored.
 - Delete is permanent. It removes the habit, TimeLogs and FreezeDecisions, and **keeps Completions**, so totals stay right.
-- Habit list sends all habits; the Active and Archived tabs filter on the client.
+- Habit list sends all habits; the Active and Archived tabs filter on the client. It is in **creation order**; the custom order (`User.habitOrder`) applies only on the Dashboard, Calendar and Telegram.
+- Dashboard reordering: drag handle or Move up/down buttons, only among habits due today; saved via `PUT /api/user/habit-order`, which keeps only the caller's own habit ids. Deleting a habit leaves its id in `habitOrder`, where it is ignored.
 - Monthly schedules do not exist. Comments say one may be added later.
 
 **Timed habits:** `targetMinutes` is the minimum; every full `unitMinutes` beyond it is one bonus block, capped at 4 (`MAX_BONUS_UNITS`), each paying `extraXpPerUnit` and, for bonus habits, `extraGemsPerUnit`. Minutes per day at most 1440.
@@ -140,13 +144,15 @@ Files: `domain/calendar.ts` (all rules, shared by server and browser), `services
 - **Repeats:** daily, weekly (chosen days, counted by weeks since the series' first week), monthly (same day; months without it are skipped), yearly (Feb 29 only in leap years), every N, optional last day. Expanded on read, never stored per day. One day of a series can be removed (`skippedDates`) or changed on its own: it is taken out of the series and saved as a new single item.
 - **Checking off:** tasks, goals and workouts, per occurrence (`completedDates`). Overdue = a single task or goal before today that is not done; the overview offers "To today".
 - **Conflicts:** the form warns when a timed item overlaps another (touching ends do not count). It never blocks saving. Overlapping items are drawn side by side.
-- **Reminders:** "at the start" to "1 day before"; all-day items count from 9 AM. In-app only: listed in the overview and shown as an alert while the Calendar page is open. No email or push.
+- **Reminders:** "at the start" to "1 day before"; all-day items count from 9 AM. In the app: listed in the overview and shown as an alert while the Calendar page is open (up to 5 minutes after the moment). Since 2026-11-06 they are also sent through Telegram when connected (see below); unchecked items only. No email or web push.
 - **Weekly plan:** up to 5 priorities per week (Monday start), a "week at a glance" review (planned time, workouts, tasks, habits so far, busiest day).
 - **Week templates:** up to 12, made from a real week's single events, tasks and reminders (repeats are left out). Applying skips lines already there (same day, time and title), so applying twice never doubles a week.
 - **Drag-and-drop:** move an item to another day (month, all-day row) or time (week/day, 15-minute steps, length kept). Moving one day of a series moves only that day. Mouse: drag after a small move; touch: press and hold. Escape cancels. The edit form is the keyboard route.
 - **Filters** per type (habits included), and agenda search over titles and notes in the 30 days shown.
 
 ## Telegram notifications (2026-11-06)
+
+**Status on 2026-11-30:** the code is complete, and all Telegram variables are set in the local `.env` with valid formats. Whether the bot, webhook and cron job are live is **Unknown**: that cannot be checked from the repository (`docs/TELEGRAM_SETUP_TODO.md`). The tests described for this feature are not in the repository (D25).
 
 Setup steps: `docs/TELEGRAM_SETUP_TODO.md`. Schedules: `docs/CRON_JOBS.md`. Files: `lib/config/server-env.ts`, `lib/telegram/*`, `services/telegram*.ts`, `services/notifications.ts`, `domain/notifications.ts`, `components/settings/telegram-section.tsx`.
 
@@ -172,8 +178,11 @@ Files: `domain/stats.ts`, `services/stats.ts`, `components/stats/*`.
 
 `components/settings/*`, each section saving independently.
 
+Sections in page order: Profile, Time zone, Telegram, Streak bonuses, Appearance, Password.
+
 - Profile: name 2 to 50. Email is read-only.
 - Time zone: all IANA zones plus UTC, or use the device's. Changes what counts as today.
+- Telegram: connect or disconnect, the master switch, morning, evening and summary toggles with times, and calendar reminders (rules above). When the server is not configured, the section says it is unavailable.
 - Streak bonuses: see above; has "Reset to defaults".
 - Appearance: theme (system, light, dark, minimal, organic, kawaii) and reduce motion, **per device** in localStorage. Themes can also be switched from the navbar and sidebar.
 - Password: current password required; hidden for Google sessions. Other sessions stay active.

@@ -1,6 +1,6 @@
 # Technology stack and tooling
 
-Installed versions read from `node_modules` on 2026-11-03. Evidence labels are defined in `project.md`.
+Installed versions read from `node_modules` on 2026-11-03; `package.json` unchanged and mongoose re-confirmed at 9.11.2 on 2026-11-30. Evidence labels are defined in `project.md`.
 
 ## Runtime and framework
 
@@ -21,7 +21,7 @@ Installed versions read from `node_modules` on 2026-11-03. Evidence labels are d
 
 Audited under Node v24.20.0. No `engines` field or `.nvmrc`, so the required Node version is **Unknown**.
 
-**Not used** (none appear in `src`): a client state library, React Context, data-fetching libraries, `next/image`, a component library, a chart library, `SessionProvider`/`useSession`.
+**Not used** (none appear in `src`): a client state library, React Context, data-fetching libraries, `next/image`, a component library, a chart library, a Telegram library (the Bot API client is plain `fetch`), a drag-and-drop library (Pointer Events by hand), `SessionProvider`/`useSession`.
 
 ## Configuration
 
@@ -32,17 +32,20 @@ Audited under Node v24.20.0. No `engines` field or `.nvmrc`, so the required Nod
 
 ## Environment variables
 
-Never copy values into documentation. `.env` holds real values at the project root.
+Never copy values into documentation. `.env` holds real values at the project root. On 2026-11-30 all 8 variables in it were set; formats were checked without printing them (token, username and secrets match what `server-env.ts` requires; `CRON_SECRET` is 32+ characters).
 
 | Variable | Read by | Notes |
 |---|---|---|
 | `MONGO_URI` | `src/utils/connectDB.ts` | Required. Points to a **remote `mongodb+srv` cluster** in the current `.env` |
 | `NEXTAUTH_SECRET` | NextAuth (implicit) | No `src` reference; the library reads it |
-| `NEXTAUTH_URL` | NextAuth (implicit) | No `src` reference; the library reads it |
-| `NEXT_PUBLIC_SITE_URL` | Nothing | Defined in `.env`, unused in `src` |
+| `NEXTAUTH_URL` | NextAuth (implicit); `siteUrl()` fallback | A local `http` address in the current `.env` |
+| `NEXT_PUBLIC_SITE_URL` | `src/lib/brand.ts` `siteUrl()` | Metadata base, links in bot messages, the webhook address in `/api/telegram/setup`. Must be `https` for setup. Inlined at build time. A non-local `https` address in the current `.env` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | `src/lib/config/server-env.ts` | Optional as a group. If any is missing or malformed, Telegram features are off and the server logs the variable name |
+| `CRON_SECRET` | `src/lib/config/server-env.ts` | Bearer secret for `/api/cron/notifications` and `/api/telegram/setup`; at least 32 characters |
+| `TELEGRAM_API_BASE_URL` | `src/lib/config/server-env.ts` | Test-only override (mock Telegram server). Absent from `.env`; never set in production |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `src/lib/auth/auth.ts` | Optional, absent from `.env`. Google is enabled only when both are set |
 
-See D2 (`.env` is not git-ignored) and D13 (the error text names a `.env.example` that does not exist).
+**`.env` is tracked by git and pushed to `origin/main`** (D2). There is **no `.env.example`** in the repository, although `chat.md` (2026-11-06) and `docs/TELEGRAM_SETUP_TODO.md` said one was added, and `connectDB`'s error message refers to it (D13, D25).
 
 ## Scripts
 
@@ -55,28 +58,32 @@ See D2 (`.env` is not git-ignored) and D13 (the error text names a `.env.example
 | File | Covers | Needs a DB |
 |---|---|---|
 | `tests/domain.test.ts` | 23 checks: `computeStreak`, `computeReward`, levels | No |
-| `tests/calendar.test.ts` | 25 checks: recurrence, ranges, overlap layout, conflicts, reminders, time zones, week review, templates, calendar validation | No |
 | `tests/service.test.ts` | 15 scenarios: completions, undo, races, freezes, milestones, dashboard | Yes, and wipes it |
 
-Both are plain scripts using `node:assert`, with no framework. No runner is installed (`tsx`, `jest`, `vitest` and `ts-node` are all absent), and they need the `@/` alias plus handling of `server-only`, so the intended run command is **Unknown**. **Neither test was run in this audit.**
+**Missing (D25):** `chat.md` reports `tests/calendar.test.ts` (25 checks) and `tests/notifications.test.ts` (15 checks) as written and passing on 2026-11-06, run with `jiti` and the `@/` alias. **Neither file exists in this repository**, nor in its git history. The end-to-end, mock-Telegram and browser suites described there were never part of the repository either. So the calendar and Telegram code currently has no tests in the project.
 
-There are no tests for API routes, validation schemas, `lib/domain/stats.ts`, `computeLongestStreak`, `dayStatus`, or any UI.
+Both remaining files are plain scripts using `node:assert`, with no framework. No runner is declared (`tsx`, `jest`, `vitest` and `ts-node` are absent; `jiti` 2.7.0 is present only as a transitive dependency of `@tailwindcss/node`, which is what the 2026-11-06 session used), and they need the `@/` alias plus handling of `server-only`, so the intended run command is **Unknown**. **Neither test was run in the 2026-11-30 audit** (`service.test.ts` would wipe the remote database).
 
-## Static checks at audit time
+There are no tests in the repository for API routes, validation schemas, `lib/domain/stats.ts`, `lib/domain/calendar.ts`, `lib/domain/notifications.ts`, `lib/telegram/messages.ts`, `computeLongestStreak`, `dayStatus`, or any UI.
 
-Run without writing to the project: `tsc --noEmit --incremental false` and `eslint .`.
+## Static checks
 
-- ESLint: no problems reported.
-- TypeScript: one error, `src/app/layout.tsx: Cannot find name 'LayoutProps'`. **Inferred:** environmental, because that type is generated into `.next/types`, and this copy has no `.next` or `next-env.d.ts`.
-- The first audit ran neither `next build` nor the app. Both were later run for the redesign: see `ui.md`. With `next-env.d.ts` generated, `tsc` reports no errors. The `.next` folder and `next-env.d.ts` were then removed.
+Run without writing to the project: `npx tsc --noEmit --incremental false` and `npx eslint .`.
+
+**2026-11-30:**
+
+- TypeScript: **no errors**. `.next/` and `next-env.d.ts` are present locally now (both git-ignored), so the generated `LayoutProps` type resolves.
+- ESLint: **127 errors, all `Parsing error: Invalid character` in `._*` AppleDouble files**. Real source files have **0** problems. So `npm run lint` currently fails until those files are removed or ignored (D24).
+
+**2026-11-03 (first audit):** ESLint was clean. TypeScript reported only the `LayoutProps` error, because `.next` was missing at the time. Neither `next build` nor the app was run then; both were later run for the redesign (see `ui.md`).
 
 To run the app safely, override the database: `MONGO_URI=mongodb://127.0.0.1:27017/dev npm run dev`. Otherwise it uses the remote cluster in `.env`.
 
 ## Development workflow
 
 1. `npm install`
-2. Provide `MONGO_URI`, `NEXTAUTH_SECRET` and `NEXTAUTH_URL` in `.env`
+2. Provide `MONGO_URI`, `NEXTAUTH_SECRET` and `NEXTAUTH_URL` in `.env` (Telegram variables are optional; see `docs/TELEGRAM_SETUP_TODO.md`)
 3. `npm run dev`, then open http://localhost:3000
-4. `npm run lint`; `npx tsc --noEmit --incremental false` (plain `tsc` writes a `.tsbuildinfo` because `incremental` is on)
+4. `npm run lint` (fails on `._*` files, D24); `npx tsc --noEmit --incremental false` (plain `tsc` writes a `.tsbuildinfo` because `incremental` is on)
 
-Deployment: no Dockerfile, `vercel.json` or CI config exists. The README is the unmodified create-next-app text.
+Deployment: no Dockerfile, `vercel.json` or CI config exists. Scheduled jobs are configured outside the repository (`docs/CRON_JOBS.md`). The README is the unmodified create-next-app text.

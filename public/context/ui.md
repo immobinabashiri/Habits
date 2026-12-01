@@ -1,6 +1,6 @@
 # Design system and visual identity
 
-Rewritten after the 2026-11-03 redesign, and updated after the refinement pass the same day. The implementation is the source of truth. Evidence labels are defined in `project.md`.
+Rewritten after the 2026-11-03 redesign, and updated after the refinement pass the same day. Later additions (polish pass, calendar, branding) are summarised in `chat.md`. Spot-checked against the source on 2026-11-30: themes, token files (including `--cal-*` in all 5), shared classes and reusable components match. The implementation is the source of truth. Evidence labels are defined in `project.md`.
 
 **Direction:** glassmorphism with restraint. Translucent layers at three depths over a themed backdrop, and text always comfortably readable. Five themes share the same components, so they differ in tokens, not markup.
 
@@ -54,7 +54,7 @@ Behaviour:
 - **Motion:** `--hover-lift`.
 - **Theme-only extras:** organic `--wave-*`, kawaii `--charm-*`.
 
-**Never hardcode colours.** At the last audit there were none in any `.tsx`, `components.css`, `backdrop.css` or `globals.css`. Colours live only in theme files, including the kawaii mascot's data-URI.
+**Never hardcode colours.** Re-checked 2026-11-30: none in `components.css`, `backdrop.css`, `globals.css` or any component. Colours live only in theme files, including the kawaii mascot's data-URI. Deliberate exceptions outside the theme system: the brand constants in `lib/brand.ts`, the static brand assets (`src/app/icon.svg`, `public/brand/*`), and the browser-bar `themeColor` hex values in `app/layout.tsx` (D27).
 
 ## Depth
 
@@ -99,6 +99,8 @@ Semantic colour utilities remain the norm: `bg-primary`, `text-muted-foreground`
 |---|---|---|
 | `Modal` | `ui/modal.tsx` | Native `<dialog>`. Needs a heading `id="modal-title"`; `data-autofocus` on first focus target. Destructive dialogs focus Cancel |
 | `ProgressBar` | `ui/progress-bar.tsx` | `value` 0 to 1, required `label`. Display only |
+| `StatStrip` | `ui/stat-strip.tsx` | Several figures on one panel with hairline dividers; `columns` / `columnsSmall`. Used by Dashboard, Streaks and Stats |
+| `LogoMark`, `Logo` | `layout/logo.tsx` | The gem mark in theme colours |
 | `Slider`, `SliderField` | `ui/slider.tsx` | Native range input. `ticks` marks points on the track. Themes tune it with `--slider-track`, `--slider-thumb`, `--slider-thumb-radius`. Use `SliderField` for labelled form values |
 | `FormField` | `auth/form-field.tsx` | Label, input, error, wired for a11y. Used beyond auth |
 | `BarChart` | `stats/bar-chart.tsx` | Plain HTML, `overlay` or `grouped`, table fallback |
@@ -107,7 +109,7 @@ Semantic colour utilities remain the norm: `bg-primary`, `text-muted-foreground`
 | `HistoryGrid`, `HistoryLegend` | `streaks/history-grid.tsx` | |
 | `RewardToasts` | `dashboard/reward-toasts.tsx` | Dashboard only |
 | `SettingsCard`, `SaveStatus` | `settings/settings-card.tsx` | |
-| `Logo`, `Navbar`, `Footer` | `layout/` | |
+| `Navbar`, `Footer` | `layout/` | `Navbar` is a server component (reads the session) |
 
 Icons: `lucide-react` only, usually `size-4` or `size-5`, `aria-hidden` beside text.
 

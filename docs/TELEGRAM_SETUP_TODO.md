@@ -22,7 +22,9 @@ Placeholders:
 
 ## B. Environment configuration
 
-Your local `.env` already has these four lines with empty values. Nothing else in it was changed. `.env.example` lists every variable for new environments. Fill the same values into your **hosting provider's environment settings** for production.
+Fill the values below into your **hosting provider's environment settings** for production.
+
+> **Status on 2026-11-30:** your local `.env` now has all four Telegram variables filled in, in valid formats (checked without displaying them). There is **no `.env.example`** in the repository, despite what an earlier version of this list said. Whether the hosting provider has the values is unknown from here.
 
 | Variable | What it's for | Where you get it | Generate it yourself? | Secret? |
 |---|---|---|---|---|
@@ -33,7 +35,7 @@ Your local `.env` already has these four lines with empty values. Nothing else i
 | `NEXT_PUBLIC_SITE_URL` *(already existed)* | Your public `https://` address. Used for the webhook address, the links in messages and SEO. **Must be set before the build runs.** | Your domain | No | Public |
 
 - [ ] **B1.** Fill in the four variables, plus `NEXT_PUBLIC_SITE_URL`, in your hosting provider (and locally if you want to try it).
-- [ ] **B2.** Keep `.env` out of git. `.gitignore` now ignores `.env` and `.env.*`, and only `.env.example` (no values) is meant to be committed. **If this project was ever pushed with the old `.env`, rotate the database password and `NEXTAUTH_SECRET`.**
+- [ ] **B2.** Keep `.env` out of git. **Not done (2026-11-30):** `.gitignore` has no env rule, and `.env`, with these Telegram secrets, the database URI and `NEXTAUTH_SECRET`, is committed and pushed to GitHub. Rotate all of them (send `/revoke` to BotFather for the bot token), stop tracking `.env`, and add an ignore rule. See D2 in `public/context/architecture.md`.
 
 Do **not** set `TELEGRAM_API_BASE_URL` in production. It exists only so tests can talk to a fake Telegram server.
 

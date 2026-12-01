@@ -123,14 +123,16 @@ Use `lib/domain/dates.ts`. DateKeys are strings, comparable lexically. Weekdays 
 6. Page: `app/dashboard/<area>/page.tsx` with `metadata`, the session check and the `UNAUTHENTICATED` catch.
 7. UI: `components/<area>/<area>-view.tsx`, reusing `Modal`, `FormField`, `ProgressBar`, and including empty, error and pending states.
 8. Navigation: add to `NAV_ITEMS` in `components/dashboard/nav-items.ts`.
-9. Update these context files.
+9. New environment variables: read them through `lib/config/server-env.ts`, report problems by **name** only, and document them in `stack.md` (never their values).
+10. Update these context files, and make sure any file they say was added really is in the repository (D25).
 
 ## Established versus inconsistent
 
 | Topic | Follow this | Exceptions, do not copy |
 |---|---|---|
 | Client validation | Shared Zod schema (`reward-draft.ts`, settings) | `habit-draft.ts` re-implements the rules by hand |
-| Importing `toApiError` | `@/lib/api/client` (newest code) | Many files import it through the `habits-client` re-export, even for rewards |
+| Importing `toApiError` | `@/lib/api/client` (newest code: settings, streaks, calendar) | Dashboard, habits and rewards components still import it through the `habits-client` re-export |
+| `findOneAndUpdate` options | `{ returnDocument: "after" }` | `services/calendar.ts` and `services/telegram.ts` use the deprecated `{ new: true }` (D26) |
 | Error handling in forms | `toApiError` | `habit-form.tsx` uses `instanceof ApiClientError` |
 | Session page guard | With `UNAUTHENTICATED` catch | `dashboard/page.tsx` and `habits/page.tsx` omit it (D15) |
 | Style in utilities | 2-space ES exports | `utils/auth.ts` uses tabs, JSDoc and a bottom `export {}` |
@@ -139,12 +141,14 @@ Use `lib/domain/dates.ts`. DateKeys are strings, comparable lexically. Weekdays 
 
 ## Patterns not to replicate
 
-- Copying a UI helper instead of sharing it. Existing duplicates: `Stat` (3 versions: `level-card`, `streaks-view`, `stats-view`); `IconButton` and `ActionButton`; `chipFace` (2); `formatWhen` (2); inline `role="progressbar"` in `level-card` and `today-habits` instead of `ProgressBar`; dismissible alert markup; delete dialogs; the page guard.
+- Copying a UI helper instead of sharing it. Existing duplicates: `IconButton` (`reward-card`) and `ActionButton` (`habit-card`); `chipFace` (2); `formatWhen` (2); inline `role="progressbar"` in `level-card` and `today-habits` instead of `ProgressBar`; dismissible alert markup; delete dialogs; the page guard.
 - Redefining rules. See D10.
 - Adding a wallet change without a ledger entry.
 - Reading the user id from a request.
 - Sending a date for "today" from the client.
-- Adding a route without `respond()` and `requireUserId()`.
+- Adding a route without `respond()` and `requireUserId()`. The only sanctioned exceptions are machine-facing routes authenticated by a shared secret (`/api/telegram/webhook`, `/api/cron/notifications`, `/api/telegram/setup`); they must use `secretsMatch` from `lib/config/server-env.ts` and never echo secrets.
+- Hardcoding the product name. Use `BRAND` from `lib/brand.ts` (existing exceptions: D27).
+- Spreading a Mongoose sub-document into a plain object (it copies internals that refer to themselves). Copy fields one by one, as `mergePrefs` does.
 - Renumbering achievements or changing key formats.
 
 **Inferred:** duplicates can be folded into `components/ui/` when next touched, but no such plan exists, and these docs do not authorise refactoring.
