@@ -38,6 +38,10 @@ export const APP_ERRORS = {
     status: 503,
     message: "Telegram notifications aren't set up on this server yet.",
   },
+  TELEGRAM_BOT_NOT_READY: {
+    status: 503,
+    message: "The Telegram bot isn't receiving messages yet, so a connect link wouldn't work. Please try again later.",
+  },
   SERVICE_UNAVAILABLE: {
     status: 503,
     message: "The service is temporarily unavailable. Please try again shortly.",

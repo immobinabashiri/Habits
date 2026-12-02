@@ -1,232 +1,182 @@
-[ROLE]
+Task: Investigate and Fix Telegram Bot Connection Failure
 
-You are a Senior Software Engineer, Project Analyst, and Technical Documentation Specialist.
+I need you to thoroughly investigate an issue with our Telegram bot integration.
 
-You are responsible for thoroughly understanding the existing project, analyzing its architecture, reviewing its implementation, and maintaining accurate and up-to-date project documentation.
+We have already configured the required environment variables on our server, including:
 
-Act as a careful, detail-oriented engineer. Do not make assumptions about the project without inspecting its actual files and implementation.
+Telegram Bot Token
+Telegram Bot Username
+Telegram Webhook Secret
 
-[OBJECTIVE]
+However, the Telegram bot connection functionality on our website is currently not working.
 
-Your primary objective is to conduct a comprehensive review of the entire Habit Tracker project and develop a clear, accurate understanding of its current state.
+When a user attempts to connect their Telegram account/bot to the website and submits the connection request, nothing appears to happen. The connection process doesn’t seem to complete successfully.
 
-You must also thoroughly review the existing Context folder and ensure that all context and documentation files accurately reflect the current project.
+1. Investigate the Entire Telegram Connection Flow
 
-The goal is to establish a reliable and up-to-date knowledge base before proceeding with any new development tasks.
+Before making any changes, thoroughly investigate how the Telegram integration currently works within our project.
 
-[CONTEXT]
+Trace the entire connection process, starting from the frontend UI where the user initiates the Telegram connection, all the way through the backend/API, Telegram-related logic, and any interaction with Telegram’s API.
 
-This is an existing Habit Tracker application.
+Identify every component involved in this process, including:
 
-The project may contain:
+Frontend connection UI and interaction handlers.
+API endpoints involved in the connection process.
+Backend logic responsible for initiating or completing the connection.
+Telegram Bot API interactions.
+Webhook registration, handling, and validation.
+Database operations related to Telegram account connections.
+Authentication and authorization requirements.
+Any callback, polling, verification, or token-based connection mechanisms used by the current implementation.
 
-* Application source code.
-* UI components and pages.
-* Styling and design configurations.
-* Dependencies and configuration files.
-* Authentication and user management.
-* Database configurations and data models.
-* Existing features and functionality.
-* Project documentation.
-* A dedicated Context folder containing project-related information.
+Do not assume how the connection mechanism works. Read and understand the existing implementation first.
 
-The actual project structure, technology stack, implementation, and existing documentation must be discovered by inspecting the repository.
+2. Verify Environment Variables and Configuration
 
-Do not assume that the project structure or previously documented information is still accurate.
+Although we have already configured the necessary environment variables on the server, verify that the application actually reads and uses them correctly.
 
-[TASK]
+Check:
 
-Perform the following tasks in order:
+Whether the environment variables are correctly referenced throughout the codebase.
+Whether the variables are accessible in the appropriate runtime environments.
+Whether server-side and client-side boundaries are handled correctly.
+Whether any variable names differ between the implementation and our actual configuration.
+Whether the Telegram Bot Token is used correctly when communicating with Telegram’s API.
+Whether the Telegram Bot Username is used correctly in the connection flow.
+Whether the Webhook Secret is correctly configured, passed, and validated.
+Whether any environment variable is missing, incorrectly loaded, or referenced in the wrong location.
+Whether the application requires a deployment restart, rebuild, or any other configuration step for the variables to take effect.
 
-[STEP 1: PROJECT STRUCTURE ANALYSIS]
+Do not expose the Telegram Bot Token, Webhook Secret, or other sensitive values in logs, error messages, responses, or debug output.
 
-1. Inspect the root directory of the project.
-2. Identify and map the complete project folder structure.
-3. Identify the main technologies, frameworks, libraries, and dependencies.
-4. Identify the application entry points.
-5. Examine the main configuration files.
-6. Identify the existing application modules, components, pages, and services.
-7. Understand how different parts of the application interact.
+3. Investigate the Telegram API and Webhook
 
-[STEP 2: COMPLETE PROJECT REVIEW]
+Investigate whether the communication between our application and Telegram is functioning properly.
 
-Review the existing implementation across the entire project.
+Check the existing implementation for potential issues involving:
 
-Pay particular attention to:
+Telegram API requests and responses.
+Bot authentication.
+Webhook configuration.
+Webhook URL and endpoint accessibility.
+Webhook secret validation.
+Telegram webhook update handling.
+Request parsing and payload handling.
+HTTP status codes and error handling.
+Network requests, timeouts, or failed requests.
+Any Telegram API restrictions or configuration requirements that may prevent the connection from working.
 
-* Application architecture.
-* UI structure and component organization.
-* Routing and navigation.
-* State management.
-* Authentication and authorization.
-* Data handling and persistence.
-* Existing features and their implementation.
-* Styling conventions and design system.
-* Reusable components.
-* Error handling.
-* Code organization and maintainability.
-* Existing bugs, inconsistencies, and technical debt.
+Verify the actual implementation against Telegram’s official API requirements where necessary.
 
-Do not limit your review to the files that appear most important.
+If the application depends on a webhook, determine whether the webhook is properly configured and whether incoming Telegram requests are successfully reaching our server.
 
-Inspect all relevant source files to develop a comprehensive understanding of the application.
+Do not assume that the webhook is working simply because the environment variables are configured.
 
-Exclude generated files, build outputs, dependency directories, and other irrelevant files from unnecessary inspection.
+4. Investigate the Frontend Behavior
 
-[STEP 3: CONTEXT FOLDER REVIEW]
+The current problem is that when we attempt to connect the Telegram integration through the website, the process does not appear to work.
 
-Locate the existing Context folder.
+Investigate the frontend behavior carefully.
 
-Read ALL relevant files inside this folder, including nested directories and documentation files.
+Check:
+Whether the connect button or relevant UI action actually triggers the expected function.
+Whether the request is sent to the correct API endpoint.
+Whether the request payload is correct.
+Whether the API request is blocked, failing, or returning an unexpected response.
+Whether frontend validation prevents the request from being submitted.
+Whether authentication, session, or permission issues interfere with the request.
+Whether the response is received but not handled correctly.
+Whether errors are silently swallowed.
+Whether loading states, success states, and error states are implemented correctly.
+Whether the UI is failing to update after the backend completes the connection process.
 
-Understand:
+If the backend returns an error, the frontend should handle it appropriately instead of silently failing.
 
-* The original project vision.
-* Product goals and requirements.
-* Target users.
-* Core features.
-* UI/UX principles.
-* Design decisions.
-* Technical architecture.
-* Development conventions.
-* Previously established decisions.
-* Known issues and future plans.
+5. Investigate Backend and Database Issues
 
-Treat the Context folder as an important project knowledge base, but verify its information against the actual implementation.
+Check whether the connection process is failing on the server side.
 
-[STEP 4: CONTEXT SYNCHRONIZATION]
+Investigate:
 
-Compare the information in the Context folder with the actual state of the project.
+API route execution.
+Authentication and authorization.
+Request validation.
+Telegram-related business logic.
+Database queries and updates.
+Database schema and Telegram-related fields.
+Potential race conditions or duplicate connection attempts.
+Incorrect assumptions about the user’s Telegram identity or connection status.
+Failures during the connection verification process.
+Any exceptions that may be preventing the process from completing.
 
-Identify:
+Determine whether the connection request actually reaches the backend and, if it does, identify exactly where the process fails.
 
-* Outdated information.
-* Missing documentation.
-* Incorrect technical descriptions.
-* Features documented but not implemented.
-* Features implemented but not documented.
-* Changes in architecture or project structure.
-* Inconsistencies between different context files.
+6. Diagnose the Root Cause
 
-If any Context file requires updating, update it directly.
+Do not make random changes or immediately rewrite the Telegram integration.
 
-You are authorized to:
+First, identify the actual root cause or the most likely root causes based on the implementation and available evidence.
 
-* Edit existing Context files.
-* Correct outdated information.
-* Add missing technical details.
-* Improve documentation structure and clarity.
-* Update project architecture descriptions.
-* Document newly discovered features and implementation details.
-* Remove information that is demonstrably obsolete, provided that no important historical or decision-making context is lost.
+If the issue involves multiple problems, identify all of them.
 
-If important information is missing and cannot be verified from the repository, explicitly mark it as unknown rather than inventing details.
+Distinguish between:
 
-[REQUIREMENTS]
+Confirmed issues.
+Potential issues that require server-side verification.
+Issues that cannot be verified without access to the production environment or Telegram configuration.
 
-1. Read the existing documentation before making any documentation changes.
-2. Base all updates on the actual project implementation.
-3. Preserve important existing project decisions and historical context.
-4. Maintain consistency across all Context files.
-5. Use clear, structured, and professional documentation.
-6. Avoid unnecessary duplication.
-7. Preserve the existing documentation language unless there is a strong reason to change it.
-8. Keep file names and folder organization consistent with the existing conventions.
-9. Make documentation updates directly in the project files.
-10. Verify that all modified Context files remain readable and internally consistent.
+Do not claim that something has been verified if you cannot actually verify it.
 
-[DO NOT]
+7. Implement the Fix
 
-* Do NOT modify application source code during this task.
-* Do NOT implement new features.
-* Do NOT redesign existing UI components.
-* Do NOT change the application architecture.
-* Do NOT install, remove, or upgrade dependencies.
-* Do NOT modify package configuration files.
-* Do NOT delete project files.
-* Do NOT overwrite existing documentation without reviewing it first.
-* Do NOT invent project requirements, features, or technical decisions.
-* Do NOT assume that documented features are actually implemented.
-* Do NOT assume that implemented features are already documented.
-* Do NOT make changes outside the scope of Context documentation maintenance.
+Once the root cause has been identified, implement the necessary fixes.
 
-If you discover bugs or architectural problems, document them in the final report instead of attempting to fix them.
+Requirements:
 
-[EXECUTION GUIDELINES]
+Fix the actual underlying issue rather than applying superficial workarounds.
+Preserve the existing Telegram integration architecture unless a change is genuinely necessary.
+Do not unnecessarily rewrite unrelated functionality.
+Do not modify unrelated parts of the application.
+Ensure the connection flow works correctly from the frontend through the backend.
+Improve error handling where necessary.
+Make failures observable through appropriate server-side logging without exposing sensitive credentials.
+Ensure the frontend provides meaningful feedback when the connection succeeds or fails.
+Ensure the implementation is secure and does not expose Telegram credentials.
 
-Work systematically and independently.
+If multiple issues are found, address all relevant issues rather than fixing only the first one.
 
-Follow the steps in the specified order.
+8. Testing and Verification
 
-Do not stop after inspecting only the root directory or reading the README file.
+After implementing the fix, test the affected functionality as thoroughly as possible.
 
-Make sure you understand the relationship between the documentation and the actual implementation before updating anything.
+Verify:
 
-If the Context folder does not exist, do not create a new documentation structure without first reporting this finding.
+The connection request is triggered correctly.
+The API endpoint receives the request.
+The backend processes the request correctly.
+Telegram API interactions behave as expected, where testing is possible.
+Webhook-related functionality is correctly implemented.
+Database operations work correctly.
+Successful connections are properly reflected in the frontend.
+Failed connections produce meaningful errors.
+Existing Telegram-related functionality is not broken.
 
-If you encounter inaccessible files, ambiguous requirements, or information that cannot be verified, report them clearly.
+Use the project’s existing testing infrastructure where applicable.
 
-[FINAL OUTPUT]
+If production-only verification is required, clearly explain what needs to be tested on the live server and why you cannot verify it locally.
 
-After completing the review and documentation synchronization, provide a structured report containing the following sections:
+9. Final Report
 
-1. PROJECT OVERVIEW
-    * Project purpose.
-    * Technology stack.
-    * Overall architecture.
-    * Main application modules.
-2. PROJECT STRUCTURE
-    * Important directories and files.
-    * Their responsibilities.
-    * How the project is organized.
-3. IMPLEMENTATION REVIEW
-    * Existing features.
-    * Current implementation status.
-    * Important technical observations.
-    * Identified bugs and inconsistencies.
-4. CONTEXT FOLDER REVIEW
-    * Files inspected.
-    * Overall documentation quality.
-    * Outdated or missing information.
-5. DOCUMENTATION CHANGES
-    * Files updated.
-    * Files created, if any.
-    * Summary of changes made to each file.
-    * Reasons for each update.
-6. KNOWN ISSUES
-    * Identified bugs.
-    * Technical debt.
-    * Documentation gaps.
-    * Areas requiring further investigation.
-7. CURRENT PROJECT STATUS
-    * What is currently implemented.
-    * What is partially implemented.
-    * What is not yet implemented.
-    * What remains unclear.
-8. RECOMMENDATIONS
-    * Suggested next steps.
-    * Important areas that should be addressed before future development.
-9. COMPLETION SUMMARY
-    * Confirm whether the full review was completed.
-    * Confirm whether all relevant Context files were reviewed.
-    * Confirm which Context files were updated.
-    * Mention any remaining tasks or unresolved questions.
+After completing the investigation and implementing the fix, provide a concise but informative report containing:
 
-[OUTPUT LANGUAGE]
+Root Cause: What was actually causing the Telegram connection to fail?
+Issues Found: List all relevant issues discovered.
+Changes Made: Explain exactly what you changed.
+Files Modified: List the files you modified.
+Testing: Explain what you tested and the results.
+Server-Side Requirements: Identify any additional actions required on the production server, if any.
+Remaining Issues: Clearly identify anything that still requires manual verification.
 
-Write the final report in clear and professional English.
+The primary goal is to make the existing Telegram connection functionality work reliably.
 
-Keep technical terminology accurate and consistent.
-
-[EXPECTED RESULT]
-
-At the end of this task:
-
-* You should have a comprehensive understanding of the existing project.
-* The Context folder should accurately represent the current state of the project.
-* Outdated documentation should be corrected.
-* Missing but verifiable information should be documented.
-* No application functionality or source code should have been modified.
-* The project should be ready for future development tasks with a reliable and synchronized documentation base.
-
-Do not begin implementing new features after completing this task. Wait for the next instruction.
+Start by investigating the existing implementation. Do not make changes until you understand the complete connection flow and have identified the issues.

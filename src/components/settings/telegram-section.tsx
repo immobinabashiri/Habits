@@ -44,7 +44,8 @@ export function TelegramSection({ initial }: { initial: TelegramStatus }) {
     const id = window.setInterval(async () => {
       if (Date.now() > expires) {
         setLink(null);
-        setMessage("The link expired. Create a new one when you're ready.");
+        setMessage(null);
+        setError("The link expired before Telegram confirmed. Create a new one and tap Start in the bot chat within 10 minutes.");
         return;
       }
       try {
